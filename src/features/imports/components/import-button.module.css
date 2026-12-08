@@ -1,0 +1,7 @@
+.icon { width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--em); color: #06140e; display: grid; place-items: center; }
+.drop {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none;
+  background: color-mix(in srgb, var(--em-soft) 92%, transparent); color: var(--em-dark); font-size: 24px; font-weight: 800;
+}
+.drop div { border: 3px dashed currentColor; border-radius: 24px; padding: 48px 64px; text-align: center; }
+.drop small { display: block; font-size: 15px; font-weight: 500; margin-top: 6px; }

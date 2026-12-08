@@ -1,0 +1,13 @@
+.list { display: flex; flex-direction: column; gap: 22px; }
+.day { display: flex; flex-direction: column; }
+.dayHead { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 8px; border-bottom: 2px solid var(--ink); }
+.dayHead h2 { font-size: 16px; }
+.dayHead span { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.hint { font-size: 13px; color: var(--muted); padding: 0 4px; }
+@media (max-width: 760px) {
+  .list { gap: 4px; }
+  .dayHead { padding: 14px 16px 4px; border-bottom: 0; }
+  .dayHead h2 { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .hint { padding: 12px 16px; }
+}
+@media (min-width: 761px) { .touchOnly { display: none; } }
