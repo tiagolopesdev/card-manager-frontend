@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { categorize } from '../../src/features/transactions/lib/categories';
 import { faturaFromFile, parseNubankCsv, withKeys } from '../../src/features/transactions/lib/nubank-csv';
+import { canSelect, selectionTotal } from '../../src/features/transactions/lib/selection';
 import { checkShares, equalShares, guardedCents, isSettled, legacyShares } from '../../src/features/transactions/lib/shares';
 import { summarize } from '../../src/features/transactions/lib/summary';
 import { normalizeTitle, splitInstallment } from '../../src/features/transactions/lib/title';
@@ -113,4 +114,18 @@ test('caixinha: sua parte guardada + o que os outros pagaram', () => {
   const mae = s.byPerson.find((p) => p.person === 'Mãe')!;
   assert.deepEqual([eu.totalCents, eu.savedCents, eu.pendingCents], [11000, 10000, 1000]);
   assert.deepEqual([mae.totalCents, mae.savedCents, mae.pendingCents], [15000, 2000, 13000]);
+});
+
+test('soma da seleção: só a sua parte, ignora o que não pode ser guardado', () => {
+  const base = { fatura: '2026-12', date: '2026-12-03', category: 'Outros', note: '', kind: 'purchase' as const, saved: false };
+  const items = [
+    { ...base, id: 'ki', title: 'Ki Preco', amountCents: 1698, shares: [{ person: 'Eu', cents: 1698, paidCents: 0 }] },
+    { ...base, id: 'racoes', title: 'F C Racoes', amountCents: 6250, shares: [{ person: 'Eu', cents: 3125, paidCents: 0 }, { person: 'Mãe', cents: 3125, paidCents: 0 }] },
+    { ...base, id: 'mae', title: 'F C Racoes', amountCents: 1500, shares: [{ person: 'Mãe', cents: 1500, paidCents: 0 }] },
+    { ...base, id: 'feito', title: 'Spotify', amountCents: 2390, saved: true, shares: [{ person: 'Eu', cents: 2390, paidCents: 0 }] },
+  ];
+  assert.equal(canSelect(items[2]), false);
+  assert.equal(canSelect(items[3]), false);
+  const r = selectionTotal(items as never, new Set(['ki', 'racoes', 'mae', 'feito', 'escondida']));
+  assert.deepEqual(r, { ids: ['ki', 'racoes'], count: 2, cents: 1698 + 3125, splitCount: 1 });
 });

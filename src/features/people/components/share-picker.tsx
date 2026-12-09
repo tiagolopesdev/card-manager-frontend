@@ -18,7 +18,7 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useMemo, useState } from 'react';
+import { JSX, useMemo, useState } from 'react';
 import { Dot, PersonAvatar } from '@/components/ui/avatar';
 import { ME } from '@/config/constants';
 import { brl, normalizeText, parseBRL } from '@/utils/format';
@@ -46,6 +46,11 @@ function equal(amountCents: number, people: string[]): SharePart[] {
 const chipSx = { height: 34, fontSize: 13, bgcolor: '#fff', border: 1.5, borderColor: 'brand.line2', '&:hover': { bgcolor: '#fff', borderColor: 'primary.main' } };
 const addChipSx = { ...chipSx, borderStyle: 'dashed', borderColor: '#9FB2A8' };
 
+enum TypeActionsTabs {
+  who = 'who',
+  split = 'split'
+}
+
 /**
  * "De quem" de uma compra: uma pessoa (a um clique), metade com alguém, ou
  * "Dividir valor" com quanto é de cada pessoa. Só define as partes: o que
@@ -72,13 +77,13 @@ export function SharePicker({
   const mobile = useMediaQuery(useTheme().breakpoints.down('md'));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const open = !!anchor;
-  const [tab, setTab] = useState<'who' | 'split'>('who');
+  const [tab, setTab] = useState<TypeActionsTabs>(TypeActionsTabs.who);
   const colorOf = (n: string) => people.find((p) => p.name === n)?.color ?? '#9aa8a1';
   const active = shares.filter((x) => x.cents > 0);
   const isSplitNow = active.length > 1;
 
   const openPanel = (el: HTMLElement) => {
-    setTab(isSplitNow ? 'split' : 'who');
+    setTab(isSplitNow ? TypeActionsTabs.split : TypeActionsTabs.who);
     setAnchor(el);
   };
   const close = () => setAnchor(null);
@@ -87,6 +92,34 @@ export function SharePicker({
   const half = active.length === 2 && active.some((x) => x.person === ME) && Math.abs(active[0].cents - active[1].cents) <= 1;
   const pillLabel = half ? `½ ${active.find((x) => x.person !== ME)!.person}` : label;
   const dialogLabel = `${ariaLabel}: ${brl(amountCents)}`;
+
+  const tabs: Record<keyof typeof TypeActionsTabs, JSX.Element> = {
+    who: <WhoTab
+      people={people}
+      amountCents={amountCents}
+      current={active}
+      paid={paid}
+      mobile={mobile}
+      onPick={(next) => {
+        onChange(next);
+        close();
+      }}
+      onCreate={onCreate}
+    />,
+    split: <SplitTab
+      people={people}
+      amountCents={amountCents}
+      initial={active.length ? active : [{ person: ME, cents: amountCents }]}
+      paid={paid}
+      mobile={mobile}
+      onCreate={onCreate}
+      onCancel={close}
+      onSave={(next) => {
+        onChange(next);
+        close();
+      }}
+    />,
+  };
 
   const content = (
     <>
@@ -103,37 +136,10 @@ export function SharePicker({
           '& .MuiTab-root.Mui-selected': { bgcolor: 'primary.main', color: '#fff' },
         }}
       >
-        <Tab value="who" label="De uma pessoa" />
-        <Tab value="split" label="Dividir valor" />
+        <Tab value={TypeActionsTabs.who} label="De uma pessoa" />
+        <Tab value={TypeActionsTabs.split} label="Dividir valor" />
       </Tabs>
-      {tab === 'who' ? (
-        <WhoTab
-          people={people}
-          amountCents={amountCents}
-          current={active}
-          paid={paid}
-          mobile={mobile}
-          onPick={(next) => {
-            onChange(next);
-            close();
-          }}
-          onCreate={onCreate}
-        />
-      ) : (
-        <SplitTab
-          people={people}
-          amountCents={amountCents}
-          initial={active.length ? active : [{ person: ME, cents: amountCents }]}
-          paid={paid}
-          mobile={mobile}
-          onCreate={onCreate}
-          onCancel={close}
-          onSave={(next) => {
-            onChange(next);
-            close();
-          }}
-        />
-      )}
+      {tabs[tab as keyof typeof TypeActionsTabs]}
     </>
   );
 
@@ -222,9 +228,9 @@ function WhoTab({
       p.name === ME
         ? [{ key: ME, label: 'Eu', color: p.color, shares: [{ person: ME, cents: amountCents }] }]
         : [
-            { key: p.name, label: p.name, color: p.color, shares: [{ person: p.name, cents: amountCents }] },
-            { key: `½${p.name}`, label: `½ ${p.name} (metade com você)`, color: p.color, shares: equal(amountCents, [ME, p.name]) },
-          ],
+          { key: p.name, label: p.name, color: p.color, shares: [{ person: p.name, cents: amountCents }] },
+          { key: `½${p.name}`, label: `½ ${p.name} (metade com você)`, color: p.color, shares: equal(amountCents, [ME, p.name]) },
+        ],
     );
     const filtered = q ? list.filter((o) => normalizeText(o.label).includes(q)) : list;
     if (typed && !people.some((p) => normalizeText(p.name) === q) && q !== 'eu') {

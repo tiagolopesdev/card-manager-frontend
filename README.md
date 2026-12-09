@@ -142,6 +142,17 @@ Cada compra tem **partes**: quem paga quanto, em reais. A soma das partes é o v
 "metade" viram partes; compras de outra pessoa que estavam marcadas como guardadas ficam com a
 parte dela paga; pagamentos antigos são distribuídos pelas partes mais antigas.
 
+### Selecionar e somar
+
+Na fatura, **Selecionar** (ou tocar e segurar uma compra no celular) liga o modo seleção: cada
+compra ganha um quadradinho e a barra embaixo mostra quantas estão selecionadas e a soma. O botão
+**Guardar R$ X** guarda a sua parte de todas de uma vez, com **Desfazer**.
+
+- Soma só a **sua parte** de cada compra; compras só de outras pessoas e as já guardadas ficam de fora
+  (`features/transactions/lib/selection.ts`).
+- Só contam as compras visíveis: mudar filtro ou busca tira da soma as que sumiram da lista.
+- Trocar de fatura, **Cancelar**, o X (celular) ou Esc saem da seleção.
+
 ## Login
 
 Uma senha (`APP_TOKEN`). O servidor grava um cookie `httpOnly` válido por 180 dias; trocar o

@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { brl } from '@/utils/format';
 import { CATEGORY_NAMES } from '../lib/categories';
+import { canSelect } from '../lib/selection';
 import { hasMyShare, isSettled, isSplit, myShareCents } from '../lib/shares';
 import { splitInstallment } from '../lib/title';
 import type { Transaction, TransactionPatch } from '../types';
@@ -46,6 +47,10 @@ export function TransactionRow({
   onPatch,
   onToggleSaved,
   onDelete,
+  selecting = false,
+  selected = false,
+  onSelect,
+  onLongPress,
 }: {
   t: Transaction;
   colors: Record<string, string>;
@@ -53,6 +58,12 @@ export function TransactionRow({
   onPatch: (p: TransactionPatch) => void;
   onToggleSaved: () => void;
   onDelete: () => void;
+  /** modo seleção: o círculo de guardar vira um quadrado para somar */
+  selecting?: boolean;
+  selected?: boolean;
+  onSelect?: () => void;
+  /** tocar e segurar (celular) entra no modo seleção com esta compra */
+  onLongPress?: () => void;
 }) {
   const { base, current, total } = splitInstallment(t.title);
   const [open, setOpen] = useState(false);
@@ -61,6 +72,11 @@ export function TransactionRow({
   const [armed, setArmed] = useState(false);
   const [dx, setDx] = useState(0);
   const drag = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
+  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressed = useRef(false); // o toque longo já agiu: ignora o clique que vem depois
+  useEffect(() => () => {
+    if (press.current) clearTimeout(press.current);
+  }, []);
 
   useEffect(() => {
     if (!armed) return;
@@ -90,16 +106,34 @@ export function TransactionRow({
   const others = t.shares.filter((x) => x.person !== ME).map((x) => x.person).join(' e ');
   const rowBg = settled ? 'brand.surface2' : '#fff';
 
-  // deslizar para a esquerda (toque) marca/desmarca a sua parte como guardada
+  const selectable = canSelect(t);
+  const cancelPress = () => {
+    if (press.current) clearTimeout(press.current);
+    press.current = null;
+  };
+
+  // deslizar para a esquerda (toque) marca/desmarca a sua parte como guardada;
+  // tocar e segurar entra no modo seleção
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' || !mine) return;
-    drag.current = { x: e.clientX, y: e.clientY, dx: 0, active: false };
+    if (e.pointerType === 'mouse' || selecting) return;
+    if (selectable && onLongPress) {
+      pressed.current = false;
+      press.current = setTimeout(() => {
+        press.current = null;
+        pressed.current = true;
+        drag.current = null;
+        setDx(0);
+        onLongPress();
+      }, 500);
+    }
+    if (mine) drag.current = { x: e.clientX, y: e.clientY, dx: 0, active: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) cancelPress();
     if (!d.active) {
       if (Math.abs(my) > 10) return void (drag.current = null); // rolagem vertical
       if (mx < -8) d.active = true;
@@ -109,6 +143,7 @@ export function TransactionRow({
     setDx(d.dx);
   };
   const onPointerUp = () => {
+    cancelPress();
     // lê a distância da ref: o estado pode não ter sido atualizado ainda
     if (drag.current?.active && drag.current.dx <= -SWIPE) onToggleSaved();
     drag.current = null;
@@ -143,12 +178,55 @@ export function TransactionRow({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onContextMenu={(e) => onLongPress && selectable && !selecting && e.preventDefault()}
+          onClickCapture={(e) => {
+            if (!pressed.current) return;
+            pressed.current = false;
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onClick={(e) => {
+            // no modo seleção, clicar em qualquer parte da linha marca/desmarca
+            if (!selecting || !selectable) return;
+            if ((e.target as HTMLElement).closest('button, a, input, [role="button"], [role="combobox"]')) return;
+            onSelect?.();
+          }}
           sx={{
-            ...rowGrid, position: 'relative', bgcolor: rowBg, touchAction: 'pan-y',
+            ...rowGrid, position: 'relative', touchAction: 'pan-y', WebkitTouchCallout: 'none',
+            bgcolor: selecting && selected ? '#EEF3F0' : rowBg,
+            cursor: selecting && selectable ? 'pointer' : 'auto',
+            userSelect: selecting ? 'none' : 'auto',
             transition: dx ? 'none' : 'transform .2s ease', transform: dx ? `translateX(${dx}px)` : undefined,
           }}
         >
-          {mine ? (
+          {selecting ? (
+            <Box sx={{ gridArea: 'stamp', width: 40, height: 40, display: 'grid', placeItems: 'center' }}>
+              {selectable ? (
+                <IconButton
+                  aria-pressed={selected}
+                  aria-label={selected ? `Tirar ${base} da seleção` : `Selecionar ${base}, ${brl(myShareCents(t.shares))}`}
+                  onClick={onSelect}
+                  sx={{ width: 40, height: 40, p: 0 }}
+                >
+                  <Box
+                    component="span"
+                    sx={{
+                      width: 24, height: 24, boxSizing: 'border-box', borderRadius: '7px', display: 'grid', placeItems: 'center',
+                      border: 2, borderColor: selected ? 'primary.main' : '#9FB2A8', bgcolor: selected ? 'primary.main' : '#fff', color: selected ? '#fff' : 'transparent',
+                    }}
+                  >
+                    <CheckRounded sx={{ fontSize: 18 }} />
+                  </Box>
+                </IconButton>
+              ) : (
+                <Box
+                  role="img"
+                  aria-label={t.saved ? `${base}: já guardada` : `${base}: só de ${others}, fica fora da soma`}
+                  sx={{ width: 24, height: 24, boxSizing: 'border-box', borderRadius: '7px', border: '1.5px dashed #C9D5CF', bgcolor: 'brand.surface2' }}
+                />
+              )}
+            </Box>
+          ) : mine ? (
             <IconButton
               aria-pressed={t.saved}
               aria-label={
@@ -184,7 +262,7 @@ export function TransactionRow({
           )}
 
           <Box sx={{ gridArea: 'main', display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }}>
-            <Typography noWrap sx={{ fontWeight: 600, color: settled ? 'text.secondary' : 'text.primary' }}>{base}</Typography>
+            <Typography noWrap sx={{ fontWeight: 600, color: settled || (selecting && !selectable) ? 'text.secondary' : 'text.primary' }}>{base}</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px', fontSize: 13, color: 'text.secondary' }}>
               {current && <span>Parcela {current} de {total},</span>}
               <Select
@@ -238,18 +316,20 @@ export function TransactionRow({
             )}
           </Box>
 
-          <IconButton
-            aria-expanded={open}
-            aria-label={`Mais opções de ${base}`}
-            onClick={() => setOpen((v) => !v)}
-            sx={{ gridArea: 'more', justifySelf: 'end', width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, color: 'text.secondary', bgcolor: open ? 'brand.surface' : 'transparent' }}
-          >
-            <MoreHoriz />
-          </IconButton>
+          {!selecting && (
+            <IconButton
+              aria-expanded={open}
+              aria-label={`Mais opções de ${base}`}
+              onClick={() => setOpen((v) => !v)}
+              sx={{ gridArea: 'more', justifySelf: 'end', width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, color: 'text.secondary', bgcolor: open ? 'brand.surface' : 'transparent' }}
+            >
+              <MoreHoriz />
+            </IconButton>
+          )}
         </Box>
       </Box>
 
-      <Collapse in={open} unmountOnExit>
+      <Collapse in={open && !selecting} unmountOnExit>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, bgcolor: rowBg, pr: { xs: 2, md: 0.5 }, pb: 1.75, pl: { xs: 8.5, md: 8 } }}>
           <TextField
             size="small"
@@ -266,6 +346,9 @@ export function TransactionRow({
           />
           <Button color="error" size="small" onClick={() => (armed ? onDelete() : setArmed(true))}>
             {armed ? 'Confirmar exclusão' : 'Excluir compra'}
+          </Button>
+          <Button color="error" size="small" onClick={() => (armed ? onDelete() : setArmed(true))}>
+            Contabilizar
           </Button>
         </Box>
       </Collapse>

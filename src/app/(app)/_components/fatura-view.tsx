@@ -12,10 +12,12 @@ import { useTransactions } from '@/features/transactions/api/get-transactions';
 import { useDeleteTransaction } from '@/features/transactions/api/delete-transaction';
 import { useSetSaved } from '@/features/transactions/api/set-saved';
 import { useUpdateTransaction } from '@/features/transactions/api/update-transaction';
+import { SelectionBar } from '@/features/transactions/components/selection-bar';
 import { CaixinhaSummary } from '@/features/transactions/components/caixinha-summary';
 import { FaturaHeader } from '@/features/transactions/components/fatura-header';
 import { TransactionFilters } from '@/features/transactions/components/transaction-filters';
 import { TransactionList } from '@/features/transactions/components/transaction-list';
+import { canSelect, selectionTotal } from '@/features/transactions/lib/selection';
 import type { Status, Transaction } from '@/features/transactions/types';
 import { brl, plural } from '@/utils/format';
 import { ShareField } from './share-field';
@@ -57,6 +59,27 @@ export function FaturaView() {
     }
   }, [status, person]);
 
+  // modo seleção: escolher compras para ver a soma e guardar de uma vez.
+  // A seleção pertence a uma fatura: trocar de fatura começa do zero.
+  const [selection, setSelection] = useState<{ fatura: string; ids: ReadonlySet<string> } | null>(null);
+  const selecting = !!selection && selection.fatura === fatura;
+  const selectedIds: ReadonlySet<string> = selecting ? selection.ids : new Set();
+  const startSelecting = (ids: string[] = []) => setSelection({ fatura, ids: new Set(ids) });
+  const stopSelecting = () => setSelection(null);
+  const toggleSelected = (t: Transaction) => {
+    const next = new Set(selectedIds);
+    if (next.has(t.id)) next.delete(t.id);
+    else next.add(t.id);
+    setSelection({ fatura, ids: next });
+  };
+  // Esc sai da seleção
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && setSelection(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting]);
+
   const people = usePeople();
   const colors = Object.fromEntries((people.data ?? []).map((p) => [p.name, p.color]));
   const info = useFaturaInfo(fatura);
@@ -92,8 +115,25 @@ export function FaturaView() {
   }
 
   const items = list.data ?? [];
-  // "guardar todas" vale só para a SUA parte; a dos outros entra quando pagarem
-  const visiblePending = items.filter((t) => t.kind === 'purchase' && !t.saved && t.shares.some((x) => x.person === 'Eu' && x.cents > 0)).map((t) => t.id);
+  // só entra a SUA parte; a dos outros chega à caixinha quando pagarem (em Pessoas)
+  const total = selectionTotal(items, selectedIds);
+  const saveSelected = () => {
+    const { ids, cents } = total;
+    setSaved.mutate(
+      { ids, saved: true },
+      {
+        onSuccess: () => {
+          stopSelecting();
+          notify(`${brl(cents)} guardados na caixinha.`, {
+            action: {
+              label: 'Desfazer',
+              run: () => setSaved.mutate({ ids, saved: false }, { onSuccess: () => startSelecting(ids) }),
+            },
+          });
+        },
+      },
+    );
+  };
   const topSuggestion = suggestions.data?.[0];
 
   return (
@@ -125,13 +165,11 @@ export function FaturaView() {
         people={people.data ?? []}
         person={person}
         onPerson={setPerson}
-        bulkCount={visiblePending.length}
-        onBulkSave={() =>
-          setSaved.mutate(
-            { ids: visiblePending, saved: true },
-            { onSuccess: (r) => notify(`${plural(r.updated, 'compra guardada', 'compras guardadas')}.`) },
-          )
-        }
+        selecting={selecting}
+        selectedCount={total.count}
+        onStartSelecting={() => startSelecting()}
+        onStopSelecting={stopSelecting}
+        onSelectAll={() => startSelecting(items.filter(canSelect).map((t) => t.id))}
       />
 
       {list.error ? (
@@ -159,8 +197,14 @@ export function FaturaView() {
           onPatch={(t, patch) => update.mutate({ id: t.id, patch })}
           onToggleSaved={toggleSaved}
           onDelete={(t) => remove.mutate(t.id)}
+          selecting={selecting}
+          selected={selectedIds}
+          onSelect={toggleSelected}
+          onLongPress={(t) => startSelecting([t.id])}
         />
       )}
+
+      {selecting && <SelectionBar total={total} busy={setSaved.isPending} onClear={() => startSelecting()} onSave={saveSelected} />}
     </>
   );
 }

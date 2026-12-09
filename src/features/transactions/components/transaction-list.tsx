@@ -7,6 +7,12 @@ import { brl, longDay } from '@/utils/format';
 import type { Transaction, TransactionPatch } from '../types';
 import { TransactionRow } from './transaction-row';
 
+const managerTransactionsByDay = (items: Transaction[]) => {
+  const days = new Map<string, Transaction[]>();
+  for (const t of items) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+  return days;
+}
+
 /**
  * Compras agrupadas por dia. O campo "de quem" chega pronto em
  * renderPerson: esta feature não conhece a feature de pessoas.
@@ -18,6 +24,10 @@ export function TransactionList({
   onPatch,
   onToggleSaved,
   onDelete,
+  selecting = false,
+  selected,
+  onSelect,
+  onLongPress,
 }: {
   items: Transaction[];
   colors: Record<string, string>;
@@ -25,9 +35,13 @@ export function TransactionList({
   onPatch: (t: Transaction, p: TransactionPatch) => void;
   onToggleSaved: (t: Transaction) => void;
   onDelete: (t: Transaction) => void;
+  selecting?: boolean;
+  selected?: ReadonlySet<string>;
+  onSelect?: (t: Transaction) => void;
+  onLongPress?: (t: Transaction) => void;
 }) {
-  const days = new Map<string, Transaction[]>();
-  for (const t of items) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+
+  const days = managerTransactionsByDay(items);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 0.5, md: 2.75 } }}>
@@ -56,13 +70,21 @@ export function TransactionList({
               onPatch={(p) => onPatch(t, p)}
               onToggleSaved={() => onToggleSaved(t)}
               onDelete={() => onDelete(t)}
+              selecting={selecting}
+              selected={!!selected?.has(t.id)}
+              onSelect={onSelect && (() => onSelect(t))}
+              onLongPress={onLongPress && (() => onLongPress(t))}
             />
           ))}
         </Box>
       ))}
-      <Typography variant="caption" color="text.secondary" sx={{ display: { md: 'none' }, px: 2, py: 1.5 }}>
-        Deslize uma compra para a esquerda para guardar a sua parte.
-      </Typography>
+      {!selecting && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: { md: 'none' }, px: 2, py: 1.5 }}>
+          Deslize uma compra para a esquerda para guardar a sua parte. Toque e segure para selecionar várias e ver a soma.
+        </Typography>
+      )}
+      {/* espaço para a barra da seleção não cobrir as últimas compras */}
+      {selecting && <Box aria-hidden="true" sx={{ height: { xs: 190, md: 130 } }} />}
     </Box>
   );
 }
