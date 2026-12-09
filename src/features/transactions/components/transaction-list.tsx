@@ -1,10 +1,11 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import { brl, longDay } from '@/utils/format';
 import type { Transaction, TransactionPatch } from '../types';
 import { TransactionRow } from './transaction-row';
-import s from './transaction-list.module.css';
 
 /**
  * Compras agrupadas por dia. O campo "de quem" chega pronto em
@@ -29,13 +30,23 @@ export function TransactionList({
   for (const t of items) days.set(t.date, [...(days.get(t.date) ?? []), t]);
 
   return (
-    <div className={s.list}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 0.5, md: 2.75 } }}>
       {[...days.entries()].map(([date, rows]) => (
-        <section key={date} className={s.day} aria-label={longDay(date)}>
-          <div className={s.dayHead}>
-            <h2>{longDay(date)}</h2>
-            <span>{brl(rows.filter((r) => r.amountCents > 0).reduce((a, r) => a + r.amountCents, 0))}</span>
-          </div>
+        <Box component="section" key={date} aria-label={longDay(date)} sx={{ display: 'flex', flexDirection: 'column' }}>
+          <Box
+            sx={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
+              px: { xs: 2, md: 0.5 }, pt: { xs: 1.75, md: 0 }, pb: { xs: 0.5, md: 1 },
+              borderBottom: { xs: 0, md: 2 }, borderColor: 'primary.main',
+            }}
+          >
+            <Typography variant="h2" sx={{ fontSize: { xs: 13, md: 16 }, fontWeight: { xs: 600, md: 800 }, color: { xs: 'brand.ink2', md: 'text.primary' } }}>
+              {longDay(date)}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+              {brl(rows.filter((r) => r.amountCents > 0).reduce((a, r) => a + r.amountCents, 0))}
+            </Typography>
+          </Box>
           {rows.map((t) => (
             <TransactionRow
               key={t.id}
@@ -47,9 +58,11 @@ export function TransactionList({
               onDelete={() => onDelete(t)}
             />
           ))}
-        </section>
+        </Box>
       ))}
-      <p className={`${s.hint} ${s.touchOnly}`}>Deslize uma compra para a esquerda para guardar.</p>
-    </div>
+      <Typography variant="caption" color="text.secondary" sx={{ display: { md: 'none' }, px: 2, py: 1.5 }}>
+        Deslize uma compra para a esquerda para guardar a sua parte.
+      </Typography>
+    </Box>
   );
 }

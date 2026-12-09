@@ -43,8 +43,8 @@ src/
 │   ├── layout.tsx, provider.tsx, globals.css, manifest.ts
 ├── components/               UI compartilhada (sem regra de negócio)
 │   ├── layouts/app-shell.tsx barra lateral / barra inferior
-│   └── ui/                   button, segmented, caixinha-bar, avatar, notifications…
-├── config/                   constantes, rotas, variáveis de ambiente
+│   └── ui/                   segmented, caixinha-bar, avatar, notifications…
+├── config/                   constantes, rotas, variáveis de ambiente, tema do MUI (theme.ts)
 ├── lib/                      db (Mongoose), api-client, react-query, errors
 ├── utils/                    formatação (R$, datas, textos)
 └── features/
@@ -66,6 +66,23 @@ features/<nome>/
 ├── server/       models do Mongoose e services (só no servidor)
 └── types.ts
 ```
+
+### Interface: Material UI
+
+Os componentes usam o [MUI](https://mui.com/material-ui/) (`Box`, `Button`, `TextField`,
+`ToggleButtonGroup`, `Chip`, `Checkbox`, `Tabs`, `Autocomplete`, `Popover`, `Drawer`,
+`BottomNavigation`…) com o estilo no `sx`. Não há CSS modules.
+
+- **Tema:** `src/config/theme.ts` guarda a identidade do app: verde-escuro (`primary`), esmeralda
+  para dinheiro guardado (`secondary`/`success`), a fonte Schibsted Grotesk, botões sem caixa alta e
+  sem sombra, e as cores extras em `palette.brand` (ex.: `sx={{ bgcolor: 'brand.surface' }}`).
+- **Celular:** o ponto de quebra `md` é 761px, então `{ xs: …, md: … }` no `sx` separa celular e
+  computador do mesmo jeito que antes.
+- **Raio da borda no `sx`:** número é multiplicado por 10 (`shape.borderRadius`); use texto, como
+  `borderRadius: '14px'`.
+- **Next.js:** `AppRouterCacheProvider` (em `app/layout.tsx`) injeta o CSS do MUI na renderização
+  do servidor; `ThemeProvider` e `CssBaseline` ficam em `app/provider.tsx`.
+- `globals.css` ficou só com regras globais (foco visível e o hachurado `.hatch`).
 
 ### Regras de dependência
 

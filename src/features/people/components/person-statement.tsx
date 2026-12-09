@@ -1,8 +1,13 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
-import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { CaixinhaBar } from '@/components/ui/caixinha-bar';
 import { EmptyState } from '@/components/ui/empty-state';
 import { brl, dayMonth, faturaMonth, plural } from '@/utils/format';
@@ -11,12 +16,12 @@ import { useAddPayment, useDeletePayment } from '../api/payments';
 import { useRemovePerson } from '../api/remove-person';
 import type { ItemStatus } from '../types';
 import { PaymentForm } from './payment-form';
-import s from './people.module.css';
+import { PersonCard, Stat } from './person-card';
 
-const STATUS: Record<ItemStatus, { label: string; cls: string }> = {
-  paid: { label: 'Paga, na caixinha', cls: s.paid },
-  partial: { label: 'Parcial', cls: s.partial },
-  pending: { label: 'A receber', cls: s.pending },
+const STATUS: Record<ItemStatus, { label: string; bg: string; color: string }> = {
+  paid: { label: 'Paga, na caixinha', bg: 'success.light', color: 'success.dark' },
+  partial: { label: 'Parcial', bg: 'brand.partialBg', color: 'brand.partialInk' },
+  pending: { label: 'A receber', bg: 'brand.pendingBg', color: 'brand.pendingInk' },
 };
 
 const INSTALLMENT = /\s*-\s*Parcela\s*(\d+)\/(\d+)\s*$/i;
@@ -76,28 +81,23 @@ export function PersonStatement({
   };
 
   return (
-    <section aria-label={name} className={s.card} style={{ ['--c' as string]: c }}>
-      <div className={s.cardHead}>
-        <div className={s.who}>
-          <Avatar name={name} color={c} size={56} />
-          <div>
-            <h2>{name}</h2>
-            <span>
-              {plural(data.items.length, 'compra', 'compras')} em {faturaMonth(fatura)}
-              {splits ? `, ${splits} dividida${splits === 1 ? '' : 's'} com você` : ''}
-            </span>
-          </div>
-        </div>
-      </div>
+    <PersonCard color={c} label={name}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
+        <PersonAvatar name={name} color={c} size={56} />
+        <Box>
+          <Typography variant="h2" sx={{ fontSize: 28 }}>{name}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {plural(data.items.length, 'compra', 'compras')} em {faturaMonth(fatura)}
+            {splits ? `, ${splits} dividida${splits === 1 ? '' : 's'} com você` : ''}
+          </Typography>
+        </Box>
+      </Box>
 
-      <div className={s.stats}>
-        <div className={`${s.stat} ${s.owed}`}>
-          {data.owedCents ? `${name} ainda deve` : 'Situação'}
-          <b>{data.owedCents ? brl(data.owedCents) : 'Em dia'}</b>
-        </div>
-        <div className={s.stat}>Parte dela em {faturaMonth(fatura)}<b>{brl(data.totalCents)}</b></div>
-        <div className={s.stat}>Já pagou<b>{brl(data.paidCents)}</b></div>
-      </div>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 2 }}>
+        <Stat label={data.owedCents ? `${name} ainda deve` : 'Situação'} value={data.owedCents ? brl(data.owedCents) : 'Em dia'} color={c} big />
+        <Stat label={`Parte dela em ${faturaMonth(fatura)}`} value={brl(data.totalCents)} />
+        <Stat label="Já pagou" value={brl(data.paidCents)} />
+      </Box>
 
       {data.totalCents > 0 && (
         <CaixinhaBar
@@ -106,12 +106,12 @@ export function PersonStatement({
           segments={[{ label: name, color: c, doneCents: data.paidCents, leftCents: data.owedCents }]}
         />
       )}
-      {data.creditCents > 0 && <p className={s.muted}>Pagou {brl(data.creditCents)} a mais que as partes desta fatura.</p>}
+      {data.creditCents > 0 && <Typography variant="body2" color="text.secondary">Pagou {brl(data.creditCents)} a mais que as partes desta fatura.</Typography>}
 
-      <div className={s.section}>
-        <h3>Partes de {name} em {faturaMonth(fatura)}</h3>
-        {open.length > 0 && <p className={s.muted} style={{ marginBottom: 6 }}>Marque as partes que {name} pagou.</p>}
-        {data.items.length === 0 && <p className={s.muted}>Nenhuma compra de {name} nesta fatura.</p>}
+      <Box>
+        <Typography variant="h3" sx={{ mb: 1 }}>Partes de {name} em {faturaMonth(fatura)}</Typography>
+        {open.length > 0 && <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>Marque as partes que {name} pagou.</Typography>}
+        {data.items.length === 0 && <Typography variant="body2" color="text.secondary">Nenhuma compra de {name} nesta fatura.</Typography>}
         {data.items.map((i) => {
           const m = i.title.match(INSTALLMENT);
           const base = m ? i.title.slice(0, m.index) : i.title;
@@ -123,51 +123,58 @@ export function PersonStatement({
             .filter(Boolean)
             .join(', ');
           const canPick = i.status !== 'paid';
+          const st = STATUS[i.status];
           return (
-            <label key={i.transactionId} className={`${s.buy} ${s.pick}`} data-disabled={!canPick}>
-              <input
-                type="checkbox"
-                className={s.check}
+            <Box
+              component="label"
+              key={i.transactionId}
+              sx={{
+                display: 'grid', alignItems: 'center', gap: 1.75, py: 1.25, cursor: canPick ? 'pointer' : 'default',
+                gridTemplateColumns: { xs: '24px minmax(0, 1fr) auto', md: '28px minmax(0, 1fr) auto auto' },
+                borderTop: 1, borderColor: `color-mix(in srgb, ${c} 20%, #fff)`,
+              }}
+            >
+              <Checkbox
                 checked={canPick ? selected.has(i.transactionId) : true}
                 disabled={!canPick}
                 onChange={() => toggle(i.transactionId)}
-                aria-label={canPick ? `Marcar como paga: ${base}, ${brl(i.shareCents - i.paidCents)}` : `${base}: já paga`}
+                slotProps={{ input: { 'aria-label': canPick ? `Marcar como paga: ${base}, ${brl(i.shareCents - i.paidCents)}` : `${base}: já paga` } }}
+                sx={{ p: 0 }}
               />
-              <span className={s.name}>
-                <b>{base}</b>
-                <span>{dayMonth(i.date)}, {detail}</span>
-              </span>
-              <span className={`${s.tag} ${STATUS[i.status].cls}`}>{STATUS[i.status].label}</span>
-              <span className={s.val}>{brl(i.shareCents)}</span>
-            </label>
+              <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <Typography noWrap sx={{ fontWeight: 600, color: canPick ? 'text.primary' : 'text.secondary' }}>{base}</Typography>
+                <Typography variant="caption" color="text.secondary">{dayMonth(i.date)}, {detail}</Typography>
+              </Box>
+              <Chip size="small" label={st.label} sx={{ display: { xs: 'none', md: 'inline-flex' }, fontWeight: 600, fontSize: 13, bgcolor: st.bg, color: st.color }} />
+              <Typography sx={{ fontWeight: 800, minWidth: 88, textAlign: 'right', whiteSpace: 'nowrap' }}>{brl(i.shareCents)}</Typography>
+            </Box>
           );
         })}
-      </div>
+      </Box>
 
       {open.length > 0 && !freeForm && (
-        <div className={s.payBox}>
-          <div className={s.payTotal}>
+        <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, p: 2, borderRadius: '14px', border: 1.5, borderColor: 'primary.main' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1.5, color: 'brand.ink2', fontSize: 15 }}>
             <span>{selectedItems.length ? plural(selectedItems.length, 'parte marcada', 'partes marcadas') : 'Nenhuma parte marcada'}</span>
-            <b>{brl(selectedCents)}</b>
-          </div>
-          <p className={s.muted}>
+            <Typography component="b" sx={{ fontSize: 28, fontWeight: 800, color: 'text.primary', letterSpacing: '-0.02em' }}>{brl(selectedCents)}</Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary">
             {selectedCents
               ? `${brl(selectedCents)} entram na caixinha como parte de ${name}, e o "Falta guardar" da fatura cai no mesmo valor.`
               : 'O valor das partes marcadas entra na caixinha.'}
-          </p>
-          <div className={s.formRow}>
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
             <Button
+              variant="contained"
               disabled={!selectedCents || addPayment.isPending}
               onClick={() => addPayment.mutate({ person, fatura, transactionIds: selectedItems.map((i) => i.transactionId) })}
             >
               {addPayment.isPending ? 'Registrando…' : selectedCents ? `Registrar ${brl(selectedCents)} e guardar` : 'Registrar pagamento'}
             </Button>
-            <Button variant="outline" onClick={() => setFreeForm(true)}>Outro valor</Button>
-            {open.length > 1 && (
-              <Button variant="ghost" onClick={() => setSelected(new Set(open.map((i) => i.transactionId)))}>Marcar todas</Button>
-            )}
-          </div>
-        </div>
+            <Button variant="outlined" onClick={() => setFreeForm(true)}>Outro valor</Button>
+            {open.length > 1 && <Button onClick={() => setSelected(new Set(open.map((i) => i.transactionId)))}>Marcar todas</Button>}
+          </Box>
+        </Paper>
       )}
 
       {freeForm && (
@@ -179,33 +186,33 @@ export function PersonStatement({
         />
       )}
 
-      <div className={s.section}>
-        <h3>Pagamentos recebidos</h3>
-        {data.payments.length === 0 && <p className={s.muted}>Nenhum pagamento registrado nesta fatura.</p>}
-        <div style={{ display: 'grid', gap: 8 }}>
+      <Box>
+        <Typography variant="h3" sx={{ mb: 1 }}>Pagamentos recebidos</Typography>
+        {data.payments.length === 0 && <Typography variant="body2" color="text.secondary">Nenhum pagamento registrado nesta fatura.</Typography>}
+        <Box sx={{ display: 'grid', gap: 1 }}>
           {data.payments.map((p) => (
-            <div key={p.id} className={s.payment}>
+            <Box key={p.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, px: 1.75, py: 1.25, borderRadius: '12px', bgcolor: '#fff' }}>
               <span>
                 {dayMonth(p.date)}
                 {p.note ? `, ${p.note}` : ''}
-                <span className={s.muted}>, {plural(p.allocations.length, 'parte quitada', 'partes quitadas')}</span>
+                <Box component="span" sx={{ color: 'text.secondary', fontSize: 14 }}>, {plural(p.allocations.length, 'parte quitada', 'partes quitadas')}</Box>
               </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <b>+ {brl(p.amountCents)}</b>
-                <Button variant="ghost" size="small" aria-label={`Apagar pagamento de ${brl(p.amountCents)}`} disabled={delPayment.isPending} onClick={() => delPayment.mutate(p.id)}>
+              <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box component="b" sx={{ color: 'brand.emInk', whiteSpace: 'nowrap' }}>+ {brl(p.amountCents)}</Box>
+                <Button size="small" aria-label={`Apagar pagamento de ${brl(p.amountCents)}`} disabled={delPayment.isPending} onClick={() => delPayment.mutate(p.id)}>
                   Apagar
                 </Button>
-              </span>
-            </div>
+              </Box>
+            </Box>
           ))}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div>
-        <Button variant="danger" size="small" disabled={remove.isPending} onClick={() => (armed ? remove.mutate(person) : setArmed(true))}>
+      <Box>
+        <Button color="error" variant="outlined" size="small" disabled={remove.isPending} onClick={() => (armed ? remove.mutate(person) : setArmed(true))}>
           {armed ? `Confirmar: remover ${person}` : `Remover ${person}`}
         </Button>
-      </div>
-    </section>
+      </Box>
+    </PersonCard>
   );
 }

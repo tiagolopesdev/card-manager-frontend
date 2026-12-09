@@ -1,9 +1,0 @@
-.page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--surface); }
-.card { width: min(420px, 100%); background: #fff; border-radius: var(--radius-l); overflow: hidden; box-shadow: 0 20px 50px rgba(16, 36, 27, 0.12); }
-.top { background: var(--nav); color: #fff; padding: 28px; display: grid; gap: 14px; }
-.top p { color: var(--nav-text); font-size: 15px; }
-.body { padding: 24px 28px 28px; display: grid; gap: 14px; }
-.label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-.input { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line-2); border-radius: 12px; font-size: 16px; background: #fff; }
-.input:focus { border-color: var(--ink); outline: none; }
-.err { color: var(--danger); font-size: 14px; }

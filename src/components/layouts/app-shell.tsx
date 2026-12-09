@@ -1,10 +1,21 @@
 'use client';
 
+import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
+import PeopleAltOutlined from '@mui/icons-material/PeopleAltOutlined';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import BottomNavigation from '@mui/material/BottomNavigation';
+import BottomNavigationAction from '@mui/material/BottomNavigationAction';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { paths } from '@/config/paths';
-import s from './app-shell.module.css';
 
 const Logo = () => (
   <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
@@ -13,11 +24,12 @@ const Logo = () => (
   </svg>
 );
 
-const icons = {
-  fatura: <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M3 10h18" stroke="currentColor" strokeWidth="2" /></svg>,
-  pessoas: <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.5M18 14.8c1.4.6 2.4 2 2.8 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
-  historico: <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V12M10 19V7M15 19v-5M20 19V5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>,
-};
+const Brand = () => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontWeight: 800, fontSize: 18, letterSpacing: '-0.01em' }}>
+    <Logo />
+    Meu cartão
+  </Box>
+);
 
 /**
  * Moldura do app: barra lateral no computador, barra inferior no celular.
@@ -39,44 +51,95 @@ export function AppShell({
   const pathname = usePathname();
   const fatura = useSearchParams().get('fatura') ?? undefined;
   const items = [
-    { key: 'fatura' as const, label: 'Fatura', href: paths.fatura(fatura), active: pathname === '/' },
-    { key: 'pessoas' as const, label: 'Pessoas', href: fatura ? `${paths.pessoas()}?fatura=${fatura}` : paths.pessoas(), active: pathname.startsWith('/pessoas') },
-    { key: 'historico' as const, label: 'Histórico', href: paths.historico, active: pathname.startsWith('/historico') },
+    { key: 'fatura', label: 'Fatura', href: paths.fatura(fatura), active: pathname === '/', icon: <ReceiptLongOutlined /> },
+    {
+      key: 'pessoas',
+      label: 'Pessoas',
+      href: fatura ? `${paths.pessoas()}?fatura=${fatura}` : paths.pessoas(),
+      active: pathname.startsWith('/pessoas'),
+      icon: <PeopleAltOutlined />,
+    },
+    { key: 'historico', label: 'Histórico', href: paths.historico, active: pathname.startsWith('/historico'), icon: <BarChartOutlined /> },
   ];
+  const current = items.find((i) => i.active)?.key ?? false;
 
   return (
-    <div className={s.shell}>
-      <aside className={s.side}>
-        <div className={s.brand}><Logo />Meu cartão</div>
-        <nav aria-label="Principal" className={s.nav}>
+    <Box sx={{ minHeight: '100dvh', display: 'flex' }}>
+      <Box
+        component="aside"
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flex: '0 0 248px', position: 'sticky', top: 0, height: '100dvh', flexDirection: 'column', gap: 3.5,
+          px: 2.5, py: 3.5, bgcolor: 'brand.nav', color: '#E8F1EC',
+        }}
+      >
+        <Box sx={{ px: 1 }}><Brand /></Box>
+        <List component="nav" aria-label="Principal" disablePadding sx={{ display: 'grid', gap: 0.5 }}>
           {items.map((i) => (
-            <Link key={i.key} href={i.href} className={s.link} aria-current={i.active ? 'page' : undefined}>
-              {icons[i.key]}{i.label}
-            </Link>
+            <ListItemButton
+              key={i.key}
+              component={Link}
+              href={i.href}
+              aria-current={i.active ? 'page' : undefined}
+              selected={i.active}
+              sx={{
+                minHeight: 44, borderRadius: '10px', px: 1.5, color: 'brand.navText',
+                '&:hover': { color: '#fff', bgcolor: 'transparent' },
+                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'brand.navActive', color: '#fff' },
+              }}
+            >
+              <ListItemIcon sx={{ color: 'inherit', minWidth: 34 }}>{i.icon}</ListItemIcon>
+              <ListItemText primary={i.label} slotProps={{ primary: { sx: { fontWeight: i.active ? 600 : 400 } } }} />
+            </ListItemButton>
           ))}
-        </nav>
-        <div className={s.sideFoot}>
+        </List>
+        <Box sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           {sideActions}
           {sideFooter}
-          {onLogout && <button type="button" className={s.logout} onClick={onLogout}>Sair</button>}
-        </div>
-      </aside>
+          {onLogout && (
+            <Button size="small" onClick={onLogout} sx={{ alignSelf: 'start', color: 'brand.navText', px: 1, '&:hover': { color: '#fff' } }}>
+              Sair
+            </Button>
+          )}
+        </Box>
+      </Box>
 
-      <main className={s.main}>
-        <div className={s.mobileTop}>
-          <span className={s.brand} style={{ padding: 0 }}><Logo />Meu cartão</span>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: '0 0 calc(96px + env(safe-area-inset-bottom))', md: '32px clamp(20px, 4vw, 56px) 64px' } }}>
+        <Box
+          sx={{
+            display: { xs: 'flex', md: 'none' }, justifyContent: 'space-between', alignItems: 'center', gap: 1.5,
+            px: 2, pb: 1, pt: 'calc(12px + env(safe-area-inset-top))', bgcolor: 'brand.surface',
+          }}
+        >
+          <Brand />
           {mobileActions}
-        </div>
-        <div className={s.inner}>{children}</div>
-      </main>
+        </Box>
+        <Box sx={{ maxWidth: 1120, mx: 'auto', display: 'flex', flexDirection: 'column', gap: { xs: 0, md: 3.5 } }}>{children}</Box>
+      </Box>
 
-      <nav aria-label="Principal" className={s.bottom}>
-        {items.map((i) => (
-          <Link key={i.key} href={i.href} className={s.tab} aria-current={i.active ? 'page' : undefined}>
-            {icons[i.key]}{i.label}
-          </Link>
-        ))}
-      </nav>
-    </div>
+      <Paper
+        square
+        elevation={0}
+        sx={{
+          display: { xs: 'block', md: 'none' }, position: 'fixed', zIndex: 1100, left: 0, right: 0, bottom: 0,
+          borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)',
+        }}
+      >
+        <BottomNavigation component="nav" aria-label="Principal" showLabels value={current} sx={{ height: 64 }}>
+          {items.map((i) => (
+            <BottomNavigationAction
+              key={i.key}
+              value={i.key}
+              label={i.label}
+              icon={i.icon}
+              component={Link}
+              href={i.href}
+              aria-current={i.active ? 'page' : undefined}
+              sx={{ color: 'text.secondary', '&.Mui-selected': { color: 'primary.main', fontWeight: 600 } }}
+            />
+          ))}
+        </BottomNavigation>
+      </Paper>
+    </Box>
   );
 }

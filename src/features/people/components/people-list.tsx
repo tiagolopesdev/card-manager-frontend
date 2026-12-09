@@ -1,12 +1,16 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
+import LinearProgress from '@mui/material/LinearProgress';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { ME } from '@/config/constants';
 import { brl } from '@/utils/format';
 import type { PersonBalance } from '../types';
-import s from './people.module.css';
 
 /** Lista de pessoas com o saldo na fatura; a selecionada abre o extrato. */
 export function PeopleList({
@@ -27,50 +31,71 @@ export function PeopleList({
 
   return (
     <>
-      <div className={s.list}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         {ordered.map((b) => {
           const pct = b.totalCents ? Math.round((b.paidCents / b.totalCents) * 100) : 0;
+          const on = selected === b.name;
           return (
-            <button
+            <ButtonBase
               key={b.name}
-              type="button"
-              className={s.item}
-              aria-current={selected === b.name}
-              style={{ ['--c' as string]: b.color }}
+              aria-current={on}
               onClick={() => onSelect(b.name)}
+              sx={{
+                display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) auto', alignItems: 'center', gap: 1.75, width: '100%',
+                px: 1.75, py: 1.5, borderRadius: '14px', border: 1.5, textAlign: 'left', font: 'inherit',
+                borderColor: on ? b.color : 'divider', bgcolor: on ? `color-mix(in srgb, ${b.color} 6%, #fff)` : '#fff',
+                '&:hover': { borderColor: on ? b.color : 'brand.line2' },
+                '&.Mui-focusVisible': { outline: '3px solid #00a86b', outlineOffset: 2 },
+              }}
             >
-              <Avatar name={b.name} color={b.color} size={44} />
-              <span className={s.itemMain}>
-                <span style={{ fontWeight: 600 }}>{b.name === ME ? 'Você' : b.name}</span>
-                <span className={s.track} aria-hidden="true"><span className={s.fill} style={{ width: `${pct}%` }} /></span>
-              </span>
-              <span className={s.amount}>
-                <b>{brl(b.owedCents)}</b>
-                <span>{b.name === ME ? 'falta guardar' : b.owedCents ? 'a receber' : 'em dia'}</span>
-              </span>
-            </button>
+              <PersonAvatar name={b.name} color={b.color} size={44} />
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                <Typography sx={{ fontWeight: 600 }}>{b.name === ME ? 'Você' : b.name}</Typography>
+                <LinearProgress
+                  aria-hidden="true"
+                  variant="determinate"
+                  value={pct}
+                  sx={{ bgcolor: `color-mix(in srgb, ${b.color} 18%, #fff)`, '& .MuiLinearProgress-bar': { bgcolor: b.color, borderRadius: '0px' } }}
+                />
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'end' }}>
+                <Typography component="b" sx={{ fontSize: 17, fontWeight: 800, whiteSpace: 'nowrap' }}>{brl(b.owedCents)}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                  {b.name === ME ? 'falta guardar' : b.owedCents ? 'a receber' : 'em dia'}
+                </Typography>
+              </Box>
+            </ButtonBase>
           );
         })}
-      </div>
+      </Box>
       {adding ? (
-        <form
-          className={s.addForm}
+        <Box
+          component="form"
+          sx={{ display: 'flex', gap: 1 }}
           onSubmit={async (e) => {
             e.preventDefault();
             if (!name.trim()) return;
-            await onAdd(name.trim()).then(() => {
-              setName('');
-              setAdding(false);
-            }).catch(() => {});
+            await onAdd(name.trim())
+              .then(() => {
+                setName('');
+                setAdding(false);
+              })
+              .catch(() => {});
           }}
         >
-          <label className="sr-only" htmlFor="new-person">Nome</label>
-          <input id="new-person" className={s.input} autoFocus value={name} maxLength={30} placeholder="Nome, por exemplo: Ana Paula" onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" size="small">Adicionar</Button>
-          <Button variant="ghost" size="small" onClick={() => setAdding(false)}>Cancelar</Button>
-        </form>
+          <TextField
+            autoFocus
+            value={name}
+            placeholder="Nome, por exemplo: Ana Paula"
+            onChange={(e) => setName(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: 30, 'aria-label': 'Nome' } }}
+            sx={{ flex: 1, '& input': { py: 1.1 } }}
+          />
+          <Button type="submit" variant="contained" size="small">Adicionar</Button>
+          <Button size="small" onClick={() => setAdding(false)}>Cancelar</Button>
+        </Box>
       ) : (
-        <Button variant="outline" onClick={() => setAdding(true)} style={{ alignSelf: 'start', borderStyle: 'dashed' }}>
+        <Button variant="outlined" onClick={() => setAdding(true)} sx={{ alignSelf: 'start', borderStyle: 'dashed', '&:hover': { borderStyle: 'dashed' } }}>
           + Adicionar pessoa
         </Button>
       )}

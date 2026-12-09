@@ -1,10 +1,13 @@
 'use client';
 
+import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { useImportCsv } from '../api/import-csv';
 import type { ImportResult } from '../types';
-import s from './import-button.module.css';
 
 /**
  * Botão "Importar CSV do Nubank". Com dropZone, aceita também o arquivo
@@ -70,11 +73,16 @@ export function ImportButton({
   return (
     <>
       {variant === 'icon' ? (
-        <button type="button" className={s.icon} aria-label="Importar CSV do Nubank" disabled={busy} onClick={() => input.current?.click()}>
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v9m0 0-3.5-3.5M9 12l3.5-3.5M3 15h12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
+        <IconButton
+          aria-label="Importar CSV do Nubank"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          sx={{ width: 44, height: 44, borderRadius: '12px', bgcolor: 'secondary.main', color: 'secondary.contrastText', '&:hover': { bgcolor: 'secondary.main' } }}
+        >
+          <FileUploadOutlined />
+        </IconButton>
       ) : (
-        <Button variant="accent" block disabled={busy} onClick={() => input.current?.click()}>
+        <Button variant="contained" color="secondary" fullWidth disabled={busy} onClick={() => input.current?.click()}>
           {busy ? 'Importando…' : 'Importar CSV do Nubank'}
         </Button>
       )}
@@ -90,9 +98,17 @@ export function ImportButton({
         }}
       />
       {dragging && (
-        <div className={s.drop}>
-          <div>Solte o CSV da fatura<small>Movimentações que já existem são ignoradas.</small></div>
-        </div>
+        <Box
+          sx={{
+            position: 'fixed', inset: 0, zIndex: 1500, display: 'grid', placeItems: 'center', pointerEvents: 'none',
+            bgcolor: 'color-mix(in srgb, #DDF3E8 92%, transparent)', color: 'success.dark',
+          }}
+        >
+          <Box sx={{ border: '3px dashed currentColor', borderRadius: '24px', px: 8, py: 6, textAlign: 'center' }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 800 }}>Solte o CSV da fatura</Typography>
+            <Typography sx={{ fontSize: 15, mt: 0.75 }}>Movimentações que já existem são ignoradas.</Typography>
+          </Box>
+        </Box>
       )}
     </>
   );

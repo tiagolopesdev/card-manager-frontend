@@ -1,11 +1,19 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
+import Popover, { type PopoverActions } from '@mui/material/Popover';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Dot } from '@/components/ui/avatar';
 import { ME } from '@/config/constants';
 import { normalizeText } from '@/utils/format';
 import type { Person } from '../types';
-import s from './person-picker.module.css';
+import { InlinePopper, listboxSx } from './inline-popper';
 
 export interface PersonValue {
   person: string;
@@ -23,9 +31,25 @@ interface Option {
 const same = (a: PersonValue, b: PersonValue) => a.person === b.person && a.half === b.half;
 const labelOf = (v: PersonValue) => (v.person !== ME && v.half ? `½ ${v.person}` : v.person);
 
+/** Aparência do gatilho: "pill" (na linha da compra) ou "field" (em formulário). */
+export function pickerTriggerSx(variant: 'pill' | 'field', open: boolean) {
+  return variant === 'pill'
+    ? {
+        display: 'inline-flex', alignItems: 'center', gap: 1, minHeight: 36, pl: 1.25, pr: 1.5, maxWidth: 220,
+        borderRadius: 999, border: 1.5, borderColor: open ? 'primary.main' : 'brand.line2', bgcolor: '#fff',
+        fontSize: 14, whiteSpace: 'nowrap', '&:hover': { borderColor: 'primary.main' },
+      }
+    : {
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, width: '100%', minHeight: 44, px: 1.5,
+        borderRadius: '10px', border: 1.5, borderColor: open ? 'primary.main' : 'brand.line2', bgcolor: '#fff', fontSize: 16,
+        '&:hover': { borderColor: 'primary.main' },
+      };
+}
+
 /**
- * Combobox "De quem": filtra pessoas e a opção "½ (metade)"; se o nome
- * digitado não existir, oferece "+ Adicionar", que cadastra e já escolhe.
+ * "De quem": um Autocomplete do MUI dentro de um Popover. Filtra pessoas e
+ * a opção "½ (metade)"; se o nome digitado não existir, oferece "+ Adicionar",
+ * que cadastra e já escolhe.
  */
 export function PersonPicker({
   people,
@@ -44,12 +68,10 @@ export function PersonPicker({
   variant?: 'pill' | 'field';
   align?: 'left' | 'right';
 }) {
-  const id = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  // o elemento que abriu o Popover (estado, não ref: o React só lê refs fora da renderização)
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const open = !!anchor;
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const typed = query.trim().replace(/\|/g, '').slice(0, 30);
@@ -76,32 +98,24 @@ export function PersonPicker({
     return list;
   }, [people, typed]);
 
-  /** Abre já destacando a opção atual (ou a primeira, se começou digitando). */
-  function openWith(initialQuery = '') {
+  // a lista muda de tamanho enquanto se digita: reposiciona para caber na tela
+  const popover = useRef<PopoverActions>(null);
+  useEffect(() => {
+    if (open) popover.current?.updatePosition();
+  }, [open, options.length]);
+
+  const current = options.find((o) => !o.isNew && same(o.value, value)) ?? null;
+
+  function openWith(e: SyntheticEvent<HTMLElement>, initialQuery = '') {
     setQuery(initialQuery);
-    const i = initialQuery ? -1 : options.findIndex((o) => !o.isNew && same(o.value, value));
-    setActive(Math.max(0, i));
-    setOpen(true);
+    setAnchor(e.currentTarget);
   }
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => !root.current?.contains(e.target as Node) && close(false);
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (open) document.getElementById(`${id}-o${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [active, open, id]);
-
-  function close(focus = true) {
-    setOpen(false);
+  function close() {
+    setAnchor(null);
     setQuery('');
-    if (focus) trigger.current?.focus();
   }
 
-  async function choose(o?: Option) {
+  async function choose(o: Option | null) {
     if (!o || busy) return;
     if (o.isNew) {
       setBusy(true);
@@ -118,92 +132,87 @@ export function PersonPicker({
   }
 
   return (
-    <div
-      className={s.root}
-      ref={root}
-      onKeyDown={(e) => {
-        if (open && e.key === 'Escape') {
-          e.preventDefault();
-          close();
-        }
-      }}
-    >
-      <button
-        ref={trigger}
-        type="button"
-        className={variant === 'pill' ? s.pill : s.field}
+    <>
+      <ButtonBase
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${ariaLabel}: ${labelOf(value)}`}
-        onClick={() => (open ? close() : openWith())}
+        onClick={(e) => (open ? close() : openWith(e))}
         onKeyDown={(e) => {
           if (open) return;
-          if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
-            openWith(e.key);
+            openWith(e, e.key);
           } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            openWith();
+            openWith(e);
           }
         }}
+        sx={{ ...pickerTriggerSx(variant, open), font: 'inherit', fontSize: variant === 'pill' ? 14 : 16, color: 'text.primary', '&.Mui-focusVisible': { outline: '3px solid #00a86b', outlineOffset: 2 } }}
       >
         {variant === 'pill' && <Dot color={colorOf(value.person)} />}
-        <span className={s.label}>{labelOf(value)}</span>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ flex: 'none' }}><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-      </button>
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{labelOf(value)}</Box>
+        <ExpandMoreRounded sx={{ fontSize: 18, flex: 'none' }} />
+      </ButtonBase>
 
-      {open && (
-        <div className={`${s.pop} ${align === 'left' ? s.left : ''}`}>
-          <input
-            autoFocus
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={`${id}-list`}
-            aria-activedescendant={options[active] ? `${id}-o${active}` : undefined}
-            aria-autocomplete="list"
-            aria-label="Buscar ou adicionar pessoa"
-            placeholder="Buscar ou adicionar pessoa"
-            value={query}
-            maxLength={30}
-            disabled={busy}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActive(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setActive((a) => Math.min(a + 1, options.length - 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setActive((a) => Math.max(a - 1, 0));
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                choose(options[active]);
-              }
-            }}
-          />
-          <ul id={`${id}-list`} role="listbox" aria-label={ariaLabel}>
-            {options.map((o, i) => (
-              <li
-                key={o.key}
-                id={`${id}-o${i}`}
-                role="option"
-                aria-selected={i === active}
-                className={o.isNew ? s.new : !o.isNew && same(o.value, value) ? s.current : undefined}
-                onPointerEnter={() => setActive(i)}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => choose(o)}
-              >
-                {!o.isNew && <Dot color={o.color} />}
-                {o.label}
-              </li>
-            ))}
-            {options.length === 0 && <li className={s.none}>Ninguém encontrado</li>}
-          </ul>
-          {busy && <p className={s.hint}>Adicionando…</p>}
-        </div>
-      )}
-    </div>
+      <Popover
+        action={popover}
+        open={open}
+        anchorEl={anchor}
+        onClose={close}
+        anchorOrigin={{ vertical: 'bottom', horizontal: align === 'left' ? 'left' : 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: align === 'left' ? 'left' : 'right' }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 0.5, p: 0.75, borderRadius: '12px', border: 1.5, borderColor: 'primary.main',
+              width: Math.max(250, anchor?.offsetWidth ?? 0), boxShadow: '0 12px 32px rgba(16, 36, 27, 0.16)',
+            },
+          },
+        }}
+      >
+        <Autocomplete<Option, false, false, false>
+          open
+          disablePortal
+          autoHighlight
+          forcePopupIcon={false}
+          options={options}
+          value={current}
+          inputValue={query}
+          onInputChange={(_, v, reason) => reason !== 'reset' && setQuery(v)}
+          filterOptions={(o) => o} // a lista já vem filtrada (com "+ Adicionar")
+          getOptionKey={(o) => o.key}
+          getOptionLabel={(o) => o.label}
+          isOptionEqualToValue={(a, b) => a.key === b.key}
+          onChange={(_, o, reason) => reason === 'selectOption' && choose(o)}
+          onClose={(_, reason) => reason === 'escape' && close()}
+          disabled={busy}
+          noOptionsText="Ninguém encontrado"
+          slots={{ popper: InlinePopper as never }}
+          slotProps={{
+            paper: { elevation: 0, sx: { boxShadow: 'none', borderRadius: '0px', m: 0 } },
+            listbox: { sx: listboxSx(260) } as never,
+          }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              autoFocus
+              size="small"
+              placeholder="Buscar ou adicionar pessoa"
+              slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, maxLength: 30, 'aria-label': 'Buscar ou adicionar pessoa' } }}
+              sx={{ mb: 0.5 }}
+            />
+          )}
+          renderOption={({ key, ...props }, o, { selected }) => (
+            <Box component="li" key={key} {...props} sx={{ fontWeight: o.isNew || selected ? 600 : 400, color: o.isNew ? 'brand.emInk' : 'text.primary' }}>
+              {!o.isNew && <Dot color={o.color} />}
+              {o.label}
+              {selected && <CheckRounded sx={{ ml: 'auto', fontSize: 18, color: 'brand.emInk' }} />}
+            </Box>
+          )}
+        />
+        {busy && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mx: 1.25, my: 0.5 }}>Adicionando…</Typography>}
+      </Popover>
+    </>
   );
 }

@@ -1,5 +1,9 @@
-import s from './segmented.module.css';
+'use client';
 
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+
+/** Escolha única entre poucas opções (ex.: Pendentes / Guardados / Todos). */
 export function Segmented<T extends string | number>({
   label,
   value,
@@ -12,12 +16,12 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className={s.group}>
+    <ToggleButtonGroup exclusive aria-label={label} value={value} onChange={(_, v: T | null) => v !== null && onChange(v)}>
       {options.map((o) => (
-        <button key={String(o.value)} type="button" className={s.item} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <ToggleButton key={String(o.value)} value={o.value}>
           {o.label}
-        </button>
+        </ToggleButton>
       ))}
-    </div>
+    </ToggleButtonGroup>
   );
 }

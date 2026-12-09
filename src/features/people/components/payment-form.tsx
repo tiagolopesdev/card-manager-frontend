@@ -1,9 +1,12 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import InputAdornment from '@mui/material/InputAdornment';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { brl, parseBRL } from '@/utils/format';
-import s from './people.module.css';
 
 /** "Outro valor": um pagamento que não fecha com as partes; abate das mais antigas primeiro. */
 export function PaymentForm({
@@ -24,8 +27,9 @@ export function PaymentForm({
   const [error, setError] = useState('');
 
   return (
-    <form
-      className={s.form}
+    <Box
+      component="form"
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, p: 2, borderRadius: '14px', bgcolor: '#fff' }}
       onSubmit={(e) => {
         e.preventDefault();
         const cents = parseBRL(amount);
@@ -34,26 +38,28 @@ export function PaymentForm({
         onSubmit({ amountCents: cents, note: note.trim(), date });
       }}
     >
-      <p className={s.muted}>Abate das partes mais antigas primeiro. A última pode ficar parcial.</p>
-      <div className={s.formRow}>
-        <label>
-          Quanto recebeu (R$)
-          <input className={s.money} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
-        </label>
-        <label>
-          Quando
-          <input type="date" className={s.input} value={date} max={today} onChange={(e) => setDate(e.target.value)} />
-        </label>
-      </div>
-      <label style={{ display: 'grid', gap: 4, fontSize: 14, fontWeight: 600 }}>
-        Observação (opcional)
-        <input className={s.input} value={note} maxLength={120} placeholder="Pix, dinheiro…" onChange={(e) => setNote(e.target.value)} />
-      </label>
-      {error && <p className={s.err} role="alert">{error}</p>}
-      <div className={s.formRow}>
-        <Button type="submit" disabled={busy}>{busy ? 'Registrando…' : 'Registrar e guardar'}</Button>
-        <Button variant="ghost" onClick={onCancel}>Cancelar</Button>
-      </div>
-    </form>
+      <Typography variant="body2" color="text.secondary">Abate das partes mais antigas primeiro. A última pode ficar parcial.</Typography>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, '& > *': { flex: '1 1 160px' } }}>
+        <TextField
+          label="Quanto recebeu"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          autoFocus
+          error={!!error}
+          helperText={error || undefined}
+          slotProps={{
+            htmlInput: { inputMode: 'decimal' },
+            input: { startAdornment: <InputAdornment position="start">R$</InputAdornment>, sx: { fontSize: 20, fontWeight: 800 } },
+            formHelperText: { role: 'alert' },
+          }}
+        />
+        <TextField label="Quando" type="date" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ htmlInput: { max: today }, inputLabel: { shrink: true } }} />
+      </Box>
+      <TextField label="Observação (opcional)" value={note} placeholder="Pix, dinheiro…" onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 120 } }} />
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
+        <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Registrando…' : 'Registrar e guardar'}</Button>
+        <Button onClick={onCancel}>Cancelar</Button>
+      </Box>
+    </Box>
   );
 }

@@ -1,11 +1,13 @@
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)', display: 'grid', gap: 8, justifyItems: 'center' }}>
-      <b style={{ color: 'var(--ink)', fontSize: 20 }}>{title}</b>
-      {children && <p style={{ maxWidth: 420 }}>{children}</p>}
+    <Box sx={{ py: 6, px: 2, textAlign: 'center', color: 'text.secondary', display: 'grid', gap: 1, justifyItems: 'center' }}>
+      <Typography component="b" sx={{ color: 'text.primary', fontSize: 20, fontWeight: 800 }}>{title}</Typography>
+      {children && <Typography sx={{ maxWidth: 420 }}>{children}</Typography>}
       {action}
-    </div>
+    </Box>
   );
 }

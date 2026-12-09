@@ -1,7 +1,11 @@
 'use client';
 
+import CloseIcon from '@mui/icons-material/Close';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
 import { useEffect, useSyncExternalStore } from 'react';
-import s from './notifications.module.css';
 
 export interface Notice {
   id: number;
@@ -39,23 +43,48 @@ function Toast({ n }: { n: Notice }) {
     return () => clearTimeout(t);
   }, [n]);
   return (
-    <div className={`${s.toast} ${n.tone === 'error' ? s.error : ''}`} role={n.tone === 'error' ? 'alert' : 'status'}>
-      <span className={s.text}>{n.text}</span>
+    <Paper
+      role={n.tone === 'error' ? 'alert' : 'status'}
+      elevation={8}
+      sx={{
+        display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, pl: 2, pr: 1, borderRadius: '12px', fontSize: 15,
+        bgcolor: n.tone === 'error' ? '#7A1A33' : 'primary.main', color: '#fff',
+        '@keyframes cmToastIn': { from: { transform: 'translateY(8px)', opacity: 0 } },
+        animation: 'cmToastIn .18s ease-out',
+      }}
+    >
+      <Box component="span" sx={{ flex: 1 }}>{n.text}</Box>
       {n.action && (
-        <button type="button" className={s.action} onClick={() => { n.action!.run(); dismiss(n.id); }}>
+        <Button
+          size="small"
+          sx={{ color: '#7FE0B7', fontWeight: 700, minHeight: 36, '&:hover': { color: '#fff' } }}
+          onClick={() => {
+            n.action!.run();
+            dismiss(n.id);
+          }}
+        >
           {n.action.label}
-        </button>
+        </Button>
       )}
-      <button type="button" className={s.close} aria-label="Fechar aviso" onClick={() => dismiss(n.id)}>✕</button>
-    </div>
+      <IconButton size="small" aria-label="Fechar aviso" sx={{ color: 'brand.navText' }} onClick={() => dismiss(n.id)}>
+        <CloseIcon fontSize="small" />
+      </IconButton>
+    </Paper>
   );
 }
 
 export function Notifications() {
   const list = useSyncExternalStore(subscribe, () => notices, () => notices);
   return (
-    <div className={s.region} aria-live="polite">
+    <Box
+      aria-live="polite"
+      sx={{
+        position: 'fixed', zIndex: 1400, left: '50%', transform: 'translateX(-50%)', display: 'grid', gap: 1,
+        width: 'min(520px, calc(100vw - 32px))',
+        bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 24 },
+      }}
+    >
       {list.map((n) => <Toast key={n.id} n={n} />)}
-    </div>
+    </Box>
   );
 }

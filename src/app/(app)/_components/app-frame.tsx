@@ -1,5 +1,6 @@
 'use client';
 
+import Typography from '@mui/material/Typography';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layouts/app-shell';
@@ -18,9 +19,9 @@ function LastImport({ fatura }: { fatura: string }) {
   if (!li) return null;
   const at = new Date(li.at).toLocaleDateString('sv-SE');
   return (
-    <p style={{ fontSize: 13, lineHeight: 1.45, color: '#9DB5A8', padding: '0 4px' }}>
+    <Typography sx={{ fontSize: 13, lineHeight: 1.45, color: '#9DB5A8', px: 0.5 }}>
       Última importação em {dayMonth(at)}: {plural(li.added, 'nova', 'novas')}, {li.duplicates} já existia{li.duplicates === 1 ? '' : 'm'}.
-    </p>
+    </Typography>
   );
 }
 

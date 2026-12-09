@@ -1,12 +1,30 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Dot } from '@/components/ui/avatar';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
+import Chip from '@mui/material/Chip';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Popover from '@mui/material/Popover';
+import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useMemo, useState } from 'react';
+import { Dot, PersonAvatar } from '@/components/ui/avatar';
 import { ME } from '@/config/constants';
 import { brl, normalizeText, parseBRL } from '@/utils/format';
 import type { Person } from '../types';
-import s from './share-picker.module.css';
+import { InlinePopper, listboxSx } from './inline-popper';
+import { pickerTriggerSx } from './person-picker';
 
 export interface SharePart {
   person: string;
@@ -25,10 +43,14 @@ function equal(amountCents: number, people: string[]): SharePart[] {
   return people.map((person, i) => ({ person, cents: base + (i < extra ? 1 : 0) }));
 }
 
+const chipSx = { height: 34, fontSize: 13, bgcolor: '#fff', border: 1.5, borderColor: 'brand.line2', '&:hover': { bgcolor: '#fff', borderColor: 'primary.main' } };
+const addChipSx = { ...chipSx, borderStyle: 'dashed', borderColor: '#9FB2A8' };
+
 /**
  * "De quem" de uma compra: uma pessoa (a um clique), metade com alguém, ou
  * "Dividir valor" com quanto é de cada pessoa. Só define as partes: o que
  * cada pessoa já pagou fica registrado nos pagamentos, não aqui.
+ * No computador abre num Popover; no celular, numa folha (Drawer) embaixo.
  */
 export function SharePicker({
   people,
@@ -47,105 +69,130 @@ export function SharePicker({
   onCreate: (name: string) => Promise<unknown>;
   ariaLabel?: string;
 }) {
-  const id = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const mobile = useMediaQuery(useTheme().breakpoints.down('md'));
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const open = !!anchor;
   const [tab, setTab] = useState<'who' | 'split'>('who');
   const colorOf = (n: string) => people.find((p) => p.name === n)?.color ?? '#9aa8a1';
   const active = shares.filter((x) => x.cents > 0);
   const isSplitNow = active.length > 1;
 
-  function openPanel(initialTab?: 'who' | 'split') {
-    setTab(initialTab ?? (isSplitNow ? 'split' : 'who'));
-    setOpen(true);
-  }
-  function close(focus = true) {
-    setOpen(false);
-    if (focus) trigger.current?.focus();
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (window.matchMedia('(max-width: 760px)').matches) return; // no celular, o fundo escuro fecha
-      if (!root.current?.contains(e.target as Node)) close(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
+  const openPanel = (el: HTMLElement) => {
+    setTab(isSplitNow ? 'split' : 'who');
+    setAnchor(el);
+  };
+  const close = () => setAnchor(null);
 
   const label = isSplitNow ? active.map((x) => who(x.person)).join(' + ') : (active[0]?.person ?? ME);
   const half = active.length === 2 && active.some((x) => x.person === ME) && Math.abs(active[0].cents - active[1].cents) <= 1;
   const pillLabel = half ? `½ ${active.find((x) => x.person !== ME)!.person}` : label;
+  const dialogLabel = `${ariaLabel}: ${brl(amountCents)}`;
+
+  const content = (
+    <>
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        variant="fullWidth"
+        aria-label="Como definir"
+        slotProps={{ indicator: { sx: { display: 'none' } } }}
+        sx={{
+          p: 0.75, minHeight: 0, bgcolor: 'brand.surface',
+          '& .MuiTabs-list': { gap: 0.5 },
+          '& .MuiTab-root': { minHeight: 40, borderRadius: '10px', color: 'text.primary' },
+          '& .MuiTab-root.Mui-selected': { bgcolor: 'primary.main', color: '#fff' },
+        }}
+      >
+        <Tab value="who" label="De uma pessoa" />
+        <Tab value="split" label="Dividir valor" />
+      </Tabs>
+      {tab === 'who' ? (
+        <WhoTab
+          people={people}
+          amountCents={amountCents}
+          current={active}
+          paid={paid}
+          mobile={mobile}
+          onPick={(next) => {
+            onChange(next);
+            close();
+          }}
+          onCreate={onCreate}
+        />
+      ) : (
+        <SplitTab
+          people={people}
+          amountCents={amountCents}
+          initial={active.length ? active : [{ person: ME, cents: amountCents }]}
+          paid={paid}
+          mobile={mobile}
+          onCreate={onCreate}
+          onCancel={close}
+          onSave={(next) => {
+            onChange(next);
+            close();
+          }}
+        />
+      )}
+    </>
+  );
 
   return (
-    <div
-      className={s.root}
-      ref={root}
-      onKeyDown={(e) => {
-        if (open && e.key === 'Escape') {
-          e.preventDefault();
-          close();
-        }
-      }}
-    >
-      <button
-        ref={trigger}
-        type="button"
-        className={s.pill}
+    <>
+      <ButtonBase
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${ariaLabel}: ${isSplitNow ? active.map((x) => `${who(x.person)} ${brl(x.cents)}`).join(', ') : pillLabel}`}
-        onClick={() => (open ? close() : openPanel())}
+        onClick={(e) => (open ? close() : openPanel(e.currentTarget))}
+        sx={{ ...pickerTriggerSx('pill', open), maxWidth: 240, font: 'inherit', fontSize: 14, color: 'text.primary', '&.Mui-focusVisible': { outline: '3px solid #00a86b', outlineOffset: 2 } }}
       >
-        <span className={s.dots} aria-hidden="true">
-          {(active.length ? active : [{ person: ME, cents: 0 }]).slice(0, 4).map((x) => <span key={x.person} style={{ background: colorOf(x.person) }} />)}
-        </span>
-        <span className={s.label}>{pillLabel}</span>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ flex: 'none' }}><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-      </button>
+        <Box component="span" aria-hidden="true" sx={{ display: 'inline-flex' }}>
+          {(active.length ? active : [{ person: ME, cents: 0 }]).slice(0, 4).map((x, i) => (
+            <Box key={x.person} component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: colorOf(x.person), boxShadow: '0 0 0 2px #fff', ml: i ? '-3px' : 0 }} />
+          ))}
+        </Box>
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pillLabel}</Box>
+        <ExpandMoreRounded sx={{ fontSize: 18, flex: 'none' }} />
+      </ButtonBase>
 
-      {open && (
-        <>
-          <div className={s.backdrop} aria-hidden="true" onClick={() => close()} />
-          <div className={s.pop} role="dialog" aria-label={`${ariaLabel}: ${brl(amountCents)}`}>
-            <div className={s.tabs} role="tablist">
-              <button type="button" role="tab" id={`${id}-t1`} aria-selected={tab === 'who'} className={s.tab} onClick={() => setTab('who')}>De uma pessoa</button>
-              <button type="button" role="tab" id={`${id}-t2`} aria-selected={tab === 'split'} className={s.tab} onClick={() => setTab('split')}>Dividir valor</button>
-            </div>
-            {tab === 'who' ? (
-              <WhoTab
-                people={people}
-                amountCents={amountCents}
-                current={active}
-                paid={paid}
-                onPick={(next) => {
-                  onChange(next);
-                  close();
-                }}
-                onCreate={onCreate}
-              />
-            ) : (
-              <SplitTab
-                people={people}
-                amountCents={amountCents}
-                initial={active.length ? active : [{ person: ME, cents: amountCents }]}
-                paid={paid}
-                onCreate={onCreate}
-                onCancel={() => close()}
-                onSave={(next) => {
-                  onChange(next);
-                  close();
-                }}
-              />
-            )}
-          </div>
-        </>
+      {mobile ? (
+        <Drawer
+          anchor="bottom"
+          open={open}
+          onClose={close}
+          slotProps={{
+            paper: {
+              role: 'dialog',
+              'aria-label': dialogLabel,
+              sx: { borderRadius: '22px 22px 0 0', maxHeight: '88dvh', pb: 'env(safe-area-inset-bottom)' },
+            } as never,
+          }}
+        >
+          {content}
+        </Drawer>
+      ) : (
+        <Popover
+          open={open}
+          anchorEl={anchor}
+          onClose={close}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{
+            paper: {
+              role: 'dialog',
+              'aria-label': dialogLabel,
+              sx: { mt: 0.75, width: 440, maxWidth: 'calc(100vw - 32px)', border: 1.5, borderColor: 'primary.main', boxShadow: '0 16px 40px rgba(16, 36, 27, 0.18)' },
+            } as never,
+          }}
+        >
+          {content}
+        </Popover>
       )}
-    </div>
+    </>
   );
 }
+
+type Opt = { key: string; label: string; color: string; shares?: SharePart[]; create?: { name: string; half: boolean } };
 
 /** Aba "De uma pessoa": busca, metade com alguém e cadastro rápido. */
 function WhoTab({
@@ -153,6 +200,7 @@ function WhoTab({
   amountCents,
   current,
   paid,
+  mobile,
   onPick,
   onCreate,
 }: {
@@ -160,16 +208,14 @@ function WhoTab({
   amountCents: number;
   current: SharePart[];
   paid: Record<string, number>;
+  mobile: boolean;
   onPick: (shares: SharePart[]) => void;
   onCreate: (name: string) => Promise<unknown>;
 }) {
-  const id = useId();
   const [query, setQuery] = useState('');
-  const [activeIdx, setActiveIdx] = useState(0);
   const [busy, setBusy] = useState(false);
   const typed = query.trim().replace(/\|/g, '').slice(0, 30);
 
-  type Opt = { key: string; label: string; color: string; shares?: SharePart[]; create?: { name: string; half: boolean } };
   const options = useMemo<Opt[]>(() => {
     const q = normalizeText(typed);
     const list: Opt[] = people.flatMap((p) =>
@@ -195,8 +241,9 @@ function WhoTab({
 
   // quem já pagou parte desta compra não pode sair dela por aqui
   const blocked = (next: SharePart[]) => Object.entries(paid).find(([p, c]) => c > 0 && (next.find((x) => x.person === p)?.cents ?? 0) < c);
+  const problem = (o: Opt) => (o.shares ? blocked(o.shares) : undefined);
 
-  async function choose(o?: Opt) {
+  async function choose(o: Opt | null) {
     if (!o || busy) return;
     let next = o.shares;
     if (o.create) {
@@ -213,62 +260,58 @@ function WhoTab({
     if (next && !blocked(next)) onPick(next);
   }
 
-  const problem = (o: Opt) => (o.shares ? blocked(o.shares) : undefined);
   return (
-    <div className={s.who}>
-      <input
-        autoFocus
-        className={s.search}
-        role="combobox"
-        aria-expanded="true"
-        aria-controls={`${id}-list`}
-        aria-activedescendant={options[activeIdx] ? `${id}-o${activeIdx}` : undefined}
-        aria-label="Buscar ou adicionar pessoa"
-        placeholder="Buscar ou adicionar pessoa"
-        value={query}
-        maxLength={30}
+    <Box sx={{ p: 1 }}>
+      <Autocomplete<Opt, false, false, false>
+        open
+        disablePortal
+        autoHighlight
+        forcePopupIcon={false}
+        options={options}
+        value={options.find((o) => same(o.shares)) ?? null}
+        inputValue={query}
+        onInputChange={(_, v, reason) => reason !== 'reset' && setQuery(v)}
+        filterOptions={(o) => o}
+        getOptionKey={(o) => o.key}
+        getOptionLabel={(o) => o.label}
+        getOptionDisabled={(o) => !!problem(o)}
+        isOptionEqualToValue={(a, b) => a.key === b.key}
+        onChange={(_, o, reason) => reason === 'selectOption' && choose(o)}
         disabled={busy}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setActiveIdx(0);
+        noOptionsText="Ninguém encontrado"
+        slots={{ popper: InlinePopper as never }}
+        slotProps={{
+          paper: { elevation: 0, sx: { boxShadow: 'none', borderRadius: '0px', m: 0 } },
+          listbox: { 'aria-label': 'Pessoas', sx: listboxSx(mobile ? '50dvh' : 280) } as never,
         }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setActiveIdx((a) => Math.min(a + 1, options.length - 1));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActiveIdx((a) => Math.max(a - 1, 0));
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            choose(options[activeIdx]);
-          }
-        }}
-      />
-      <ul id={`${id}-list`} role="listbox" aria-label="Pessoas" className={s.list}>
-        {options.map((o, i) => {
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            autoFocus={!mobile}
+            size="small"
+            placeholder="Buscar ou adicionar pessoa"
+            slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, maxLength: 30, 'aria-label': 'Buscar ou adicionar pessoa' } }}
+            sx={{ mb: 0.5 }}
+          />
+        )}
+        renderOption={({ key, ...props }, o, { selected }) => {
           const p = problem(o);
           return (
-            <li
-              key={o.key}
-              id={`${id}-o${i}`}
-              role="option"
-              aria-selected={i === activeIdx}
-              aria-disabled={!!p}
+            <Box
+              component="li"
+              key={key}
+              {...props}
               title={p ? `${p[0]} já pagou ${brl(p[1])} desta compra` : undefined}
-              className={o.create ? s.new : same(o.shares) ? s.current : undefined}
-              style={p ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
-              onPointerEnter={() => setActiveIdx(i)}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => choose(o)}
+              sx={{ fontWeight: o.create || selected ? 600 : 400, color: o.create ? 'brand.emInk' : 'text.primary' }}
             >
               {!o.create && <Dot color={o.color} />}
               {o.label}
-            </li>
+              {selected && <CheckRounded sx={{ ml: 'auto', fontSize: 18, color: 'brand.emInk' }} />}
+            </Box>
           );
-        })}
-      </ul>
-    </div>
+        }}
+      />
+    </Box>
   );
 }
 
@@ -278,6 +321,7 @@ function SplitTab({
   amountCents,
   initial,
   paid,
+  mobile,
   onCreate,
   onSave,
   onCancel,
@@ -286,6 +330,7 @@ function SplitTab({
   amountCents: number;
   initial: SharePart[];
   paid: Record<string, number>;
+  mobile: boolean;
   onCreate: (name: string) => Promise<unknown>;
   onSave: (shares: SharePart[]) => void;
   onCancel: () => void;
@@ -324,74 +369,90 @@ function SplitTab({
   else status = { ok: false, text: diff > 0 ? 'Falta distribuir' : 'Passou do valor da compra', value: brl(Math.abs(diff)) };
 
   return (
-    <div className={s.split}>
-      <div className={s.total}><span>Valor da compra</span><b>{brl(amountCents)}</b></div>
+    <Box sx={{ px: 2.25, pt: 2, pb: 2.25, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Typography variant="body2" sx={{ color: 'brand.ink2' }}>Valor da compra</Typography>
+        <Typography component="b" sx={{ fontSize: 22, fontWeight: 800 }}>{brl(amountCents)}</Typography>
+      </Box>
 
-      <div className={s.chips}>
-        <button type="button" className={s.chip} onClick={() => setAll(equal(amountCents, [ME, others[0] ?? people.find((p) => p.name !== ME)?.name ?? ME].filter((v, i, a) => a.indexOf(v) === i)))}>Meio a meio</button>
-        <button type="button" className={s.chip} onClick={() => setAll(equal(amountCents, rows.map((r) => r.person)))}>Partes iguais entre todos</button>
-        <button
-          type="button"
-          className={s.chip}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        <Chip
+          clickable
+          sx={chipSx}
+          label="Meio a meio"
+          onClick={() => setAll(equal(amountCents, [ME, others[0] ?? people.find((p) => p.name !== ME)?.name ?? ME].filter((v, i, a) => a.indexOf(v) === i)))}
+        />
+        <Chip clickable sx={chipSx} label="Partes iguais entre todos" onClick={() => setAll(equal(amountCents, rows.map((r) => r.person)))} />
+        <Chip
+          clickable
+          sx={chipSx}
+          label="O resto fica comigo"
           onClick={() => {
             const rest = parsed.filter((p) => p.person !== ME).reduce((a, p) => a + (Number.isFinite(p.cents) ? p.cents : 0), 0);
             const next = rows.some((r) => r.person === ME) ? rows : [{ person: ME, raw: '0,00' }, ...rows];
             setRows(next.map((r) => (r.person === ME ? { ...r, raw: centsText(Math.max(0, amountCents - rest)) } : r)));
           }}
-        >
-          O resto fica comigo
-        </button>
-      </div>
+        />
+      </Box>
 
-      <div className={s.rows}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         {rows.map((r, i) => {
           const p = parsed[i];
           const paidHere = paid[r.person] ?? 0;
+          const bad = !ok && (!Number.isFinite(p.cents) || diff !== 0 || paidHere > p.cents);
+          const removable = rows.length > 1 && paidHere === 0;
           return (
-            <div key={r.person} className={s.row}>
-              <span className={s.avatar} style={{ background: colorOf(r.person) }} aria-hidden="true">{r.person === ME ? 'Eu' : r.person.charAt(0).toUpperCase()}</span>
-              <span className={s.name}>
+            <Box key={r.person} sx={{ display: 'grid', gridTemplateColumns: { xs: '32px minmax(0, 1fr) 128px 32px', md: '28px minmax(0, 1fr) 150px 36px' }, alignItems: 'center', gap: 1.25 }}>
+              <PersonAvatar name={r.person} color={colorOf(r.person)} size={mobile ? 32 : 28} />
+              <Box sx={{ display: 'flex', flexDirection: 'column', fontWeight: 600, minWidth: 0 }}>
                 {who(r.person)}
-                {paidHere > 0 && <small>já pagou {brl(paidHere)}</small>}
-              </span>
-              <label className={s.money} data-bad={!ok && (!Number.isFinite(p.cents) || diff !== 0 || paidHere > p.cents)}>
-                <span>R$</span>
-                <input
-                  inputMode="decimal"
-                  aria-label={`Parte de ${who(r.person)} em reais`}
-                  value={r.raw}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, raw: e.target.value } : x)))}
-                />
-              </label>
-              <button
-                type="button"
-                className={s.remove}
+                {paidHere > 0 && <Typography component="small" variant="caption" color="text.secondary" sx={{ fontSize: 12 }}>já pagou {brl(paidHere)}</Typography>}
+              </Box>
+              <TextField
+                value={r.raw}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, raw: e.target.value } : x)))}
+                size="small"
+                sx={{
+                  '& .MuiOutlinedInput-root': { minHeight: { xs: 48, md: 42 }, ...(bad ? { '& .MuiOutlinedInput-notchedOutline': { borderColor: '#E8B4C3' } } : {}) },
+                  '& input': { textAlign: 'right', fontSize: 17, fontWeight: 700 },
+                }}
+                slotProps={{
+                  htmlInput: { inputMode: 'decimal', 'aria-label': `Parte de ${who(r.person)} em reais` },
+                  input: { startAdornment: <InputAdornment position="start"><Typography variant="body2" color="text.secondary">R$</Typography></InputAdornment> },
+                }}
+              />
+              <IconButton
+                size="small"
                 aria-label={`Tirar ${who(r.person)} da divisão`}
-                disabled={rows.length <= 1 || paidHere > 0}
-                style={{ visibility: rows.length <= 1 || paidHere > 0 ? 'hidden' : 'visible' }}
+                disabled={!removable}
+                sx={{ visibility: removable ? 'visible' : 'hidden', color: 'text.secondary' }}
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}
               >
-                ✕
-              </button>
-            </div>
+                <CloseRounded fontSize="small" />
+              </IconButton>
+            </Box>
           );
         })}
-      </div>
+      </Box>
 
-      <div className={s.chips}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {addable.map((p) => (
-          <button key={p.name} type="button" className={`${s.chip} ${s.add}`} onClick={() => setRows([...rows, { person: p.name, raw: '0,00' }])}>
-            <Dot color={p.color} size={8} />+ {who(p.name)}
-          </button>
+          <Chip
+            key={p.name}
+            clickable
+            sx={addChipSx}
+            icon={<Box sx={{ pl: 0.75, display: 'flex' }}><Dot color={p.color} size={8} /></Box>}
+            label={`+ ${who(p.name)}`}
+            onClick={() => setRows([...rows, { person: p.name, raw: '0,00' }])}
+          />
         ))}
-        {newName === null && (
-          <button type="button" className={`${s.chip} ${s.add}`} onClick={() => setNewName('')}>+ Outra pessoa</button>
-        )}
-      </div>
+        {newName === null && <Chip clickable sx={addChipSx} label="+ Outra pessoa" onClick={() => setNewName('')} />}
+      </Box>
       {newName !== null && (
-        <form
-          className={s.newPerson}
+        <Box
+          component="form"
+          sx={{ display: 'flex', gap: 1 }}
           onSubmit={async (e) => {
             e.preventDefault();
             const name = newName.trim();
@@ -408,21 +469,45 @@ function SplitTab({
             }
           }}
         >
-          <input autoFocus aria-label="Nome da pessoa" placeholder="Nome" maxLength={30} value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <Button type="submit" size="small" disabled={busy}>Incluir</Button>
-          <Button variant="ghost" size="small" onClick={() => setNewName(null)}>Cancelar</Button>
-        </form>
+          <TextField
+            autoFocus
+            size="small"
+            placeholder="Nome"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: 30, 'aria-label': 'Nome da pessoa' } }}
+            sx={{ flex: 1 }}
+          />
+          <Button type="submit" variant="contained" size="small" disabled={busy}>Incluir</Button>
+          <Button size="small" onClick={() => setNewName(null)}>Cancelar</Button>
+        </Box>
       )}
 
-      <div className={s.status} data-ok={status.ok} role="status">
+      <Box
+        role="status"
+        sx={{
+          display: 'flex', justifyContent: 'space-between', gap: 1.25, px: 1.5, py: 1.25, borderRadius: '10px', fontSize: 14, fontWeight: 600,
+          bgcolor: status.ok ? 'success.light' : 'brand.pendingBg', color: status.ok ? 'success.dark' : 'brand.pendingInk',
+        }}
+      >
         <span>{status.text}</span>
         <span>{status.value}</span>
-      </div>
-      <p className={s.hint}>Dividir não guarda nada. A parte de cada pessoa fica a receber até você registrar o pagamento dela em Pessoas.</p>
-      <div className={s.actions}>
-        <Button disabled={!ok} onClick={() => onSave(parsed.filter((p) => p.cents > 0 || p.person === ME))}>Salvar divisão</Button>
-        <Button variant="outline" onClick={onCancel}>Cancelar</Button>
-      </div>
-    </div>
+      </Box>
+      <Typography variant="caption" color="text.secondary">
+        Dividir não guarda nada. A parte de cada pessoa fica a receber até você registrar o pagamento dela em Pessoas.
+      </Typography>
+      <Box
+        sx={{
+          display: 'flex', gap: 1,
+          // no celular os botões ficam presos no rodapé da folha
+          ...(mobile ? { position: 'sticky', bottom: 0, bgcolor: '#fff', pt: 1.25, pb: 'calc(10px + env(safe-area-inset-bottom))', mb: -2.25 } : {}),
+        }}
+      >
+        <Button variant="contained" sx={{ flex: 1 }} disabled={!ok} onClick={() => onSave(parsed.filter((p) => p.cents > 0 || p.person === ME))}>
+          Salvar divisão
+        </Button>
+        <Button variant="outlined" onClick={onCancel}>Cancelar</Button>
+      </Box>
+    </Box>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import { useEffect, useState } from 'react';
 import { Dot } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import type { Status } from '../types';
-import s from './transaction-filters.module.css';
 
 export function TransactionFilters({
   status,
@@ -33,8 +34,18 @@ export function TransactionFilters({
     return () => clearTimeout(t);
   }, [armed]);
 
+  const chipSx = (on: boolean) => ({
+    flex: 'none', height: 36, bgcolor: '#fff', border: 1.5, borderColor: on ? 'primary.main' : 'brand.line2', fontWeight: on ? 600 : 400,
+    '&:hover': { bgcolor: '#fff', borderColor: 'primary.main' },
+  });
+
   return (
-    <div className={s.bar}>
+    <Box
+      sx={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: { xs: 1.25, md: '10px 20px' },
+        px: { xs: 2, md: 0 }, py: { xs: 1.5, md: 0 }, borderBottom: { xs: 1, md: 0 }, borderColor: 'divider',
+      }}
+    >
       <Segmented
         label="Situação"
         value={status}
@@ -45,20 +56,25 @@ export function TransactionFilters({
           { value: 'all', label: 'Todos' },
         ]}
       />
-      <div role="group" aria-label="De quem" className={s.chips}>
-        <button type="button" className={s.chip} aria-pressed={person === ''} onClick={() => onPerson('')}>Todos</button>
+      <Box role="group" aria-label="De quem" sx={{ display: 'flex', gap: 1, flexWrap: { xs: 'nowrap', md: 'wrap' }, overflowX: { xs: 'auto', md: 'visible' }, width: { xs: '100%', md: 'auto' }, pb: { xs: 0.25, md: 0 } }}>
+        <Chip label="Todos" clickable aria-pressed={person === ''} onClick={() => onPerson('')} sx={chipSx(person === '')} />
         {people.map((p) => (
-          <button key={p.name} type="button" className={s.chip} aria-pressed={person === p.name} onClick={() => onPerson(person === p.name ? '' : p.name)}>
-            <Dot color={p.color} />{p.name}
-          </button>
+          <Chip
+            key={p.name}
+            clickable
+            aria-pressed={person === p.name}
+            onClick={() => onPerson(person === p.name ? '' : p.name)}
+            icon={<Box sx={{ pl: 0.5, display: 'flex' }}><Dot color={p.color} /></Box>}
+            label={p.name}
+            sx={chipSx(person === p.name)}
+          />
         ))}
-      </div>
+      </Box>
       {bulkCount > 0 && (
         <Button
-          variant="outline"
+          variant="outlined"
           size="small"
-          className={s.end}
-          style={armed ? { borderColor: 'var(--ink)' } : undefined}
+          sx={{ ml: { md: 'auto' }, ...(armed ? { borderColor: 'primary.main' } : {}) }}
           onClick={() => {
             if (!armed) return setArmed(true);
             setArmed(false);
@@ -68,6 +84,6 @@ export function TransactionFilters({
           {armed ? `Confirmar: guardar sua parte em ${bulkCount}?` : 'Guardar sua parte das visíveis'}
         </Button>
       )}
-    </div>
+    </Box>
   );
 }

@@ -1,3 +1,4 @@
+import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import type { Metadata, Viewport } from 'next';
 import '@fontsource/schibsted-grotesk/latin-400.css';
 import '@fontsource/schibsted-grotesk/latin-500.css';
@@ -23,7 +24,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
-        <AppProvider>{children}</AppProvider>
+        {/* injeta o CSS do MUI (Emotion) na renderização do servidor */}
+        <AppRouterCacheProvider options={{ key: 'css' }}>
+          <AppProvider>{children}</AppProvider>
+        </AppRouterCacheProvider>
       </body>
     </html>
   );

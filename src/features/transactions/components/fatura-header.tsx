@@ -1,7 +1,13 @@
 'use client';
 
+import SearchIcon from '@mui/icons-material/Search';
+import Box from '@mui/material/Box';
+import InputAdornment from '@mui/material/InputAdornment';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { capitalize, faturaLong, faturaMonth } from '@/utils/format';
-import s from './fatura-header.module.css';
 
 export function FaturaHeader({
   faturas,
@@ -20,27 +26,41 @@ export function FaturaHeader({
 }) {
   const due = dueDate ? `, vence em ${dueDate.slice(8, 10)}/${dueDate.slice(5, 7)}` : '';
   return (
-    <header className={s.head}>
-      <div>
-        <label className={s.pick}>
-          <span className="sr-only">Escolher fatura</span>
-          <select value={fatura} onChange={(e) => onFaturaChange(e.target.value)}>
-            {faturas.map((f) => (
-              <option key={f} value={f}>
-                {capitalize(faturaLong(f))}
-                {f === fatura ? due : ''}
-              </option>
-            ))}
-          </select>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-        </label>
-        <h1 className={s.title}>Fatura de {faturaMonth(fatura)}</h1>
-      </div>
-      <label className={s.search}>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m11 11 3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-        <span className="sr-only">Buscar estabelecimento</span>
-        <input type="search" placeholder="Buscar estabelecimento" value={q} onChange={(e) => onQChange(e.target.value)} />
-      </label>
-    </header>
+    <Box
+      component="header"
+      sx={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: { xs: 1.25, md: 2 },
+        px: { xs: 2, md: 0 }, pb: { xs: 0.5, md: 0 }, bgcolor: { xs: 'brand.surface', md: 'transparent' },
+      }}
+    >
+      <Box>
+        <Select
+          variant="standard"
+          disableUnderline
+          value={fatura}
+          onChange={(e) => onFaturaChange(e.target.value)}
+          inputProps={{ 'aria-label': 'Escolher fatura' }}
+          renderValue={(f) => `${capitalize(faturaLong(f))}${due}`}
+          sx={{ color: 'brand.ink2', fontSize: 15, '& .MuiSelect-select': { py: 0.75 } }}
+        >
+          {faturas.map((f) => (
+            <MenuItem key={f} value={f}>{capitalize(faturaLong(f))}</MenuItem>
+          ))}
+        </Select>
+        <Typography variant="h1" sx={{ fontSize: { xs: 26, md: 'clamp(30px, 4vw, 40px)' } }}>Fatura de {faturaMonth(fatura)}</Typography>
+      </Box>
+      <TextField
+        type="search"
+        size="small"
+        placeholder="Buscar estabelecimento"
+        value={q}
+        onChange={(e) => onQChange(e.target.value)}
+        sx={{ width: { xs: '100%', md: 320 }, '& .MuiOutlinedInput-root': { minHeight: 44, borderRadius: '12px' } }}
+        slotProps={{
+          htmlInput: { 'aria-label': 'Buscar estabelecimento' },
+          input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> },
+        }}
+      />
+    </Box>
   );
 }

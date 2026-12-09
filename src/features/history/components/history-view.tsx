@@ -1,12 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
+import { useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
 import { brl, capitalize, faturaMonth, faturaShort } from '@/utils/format';
 import { useHistory } from '../api/get-history';
 import type { History } from '../types';
-import s from './history.module.css';
+
+const gapX = 'clamp(8px, 2.5vw, 32px)';
+
+function Section({ label, title, children }: { label: string; title?: ReactNode; children: ReactNode }) {
+  return (
+    <Box component="section" aria-label={label} sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+      {title && <Typography variant="h2" sx={{ fontSize: 18 }}>{title}</Typography>}
+      {children}
+    </Box>
+  );
+}
 
 function headlineText(h: NonNullable<History['headline']>) {
   const month = capitalize(faturaMonth(h.fatura));
@@ -53,100 +67,134 @@ export function HistoryView() {
   const lastMonth = faturaMonth(data.headline.fatura);
 
   return (
-    <div className={s.page}>
-      <header className={s.head}>
-        <div>
-          <h1 className={s.title}>{headlineText(data.headline)}</h1>
-          <p className={s.lead}>{leadText(data.headline)}</p>
-        </div>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 3, md: 4 }, p: { xs: 2, md: 0 } }}>
+      <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'end', gap: 2 }}>
+        <Box>
+          <Typography variant="h1" sx={{ fontSize: 'clamp(28px, 3.6vw, 40px)', maxWidth: '24ch' }}>{headlineText(data.headline)}</Typography>
+          <Typography sx={{ mt: 1, color: 'brand.ink2', maxWidth: '70ch' }}>{leadText(data.headline)}</Typography>
+        </Box>
         <Segmented label="Período" value={months} onChange={setMonths} options={[{ value: 6, label: '6 meses' }, { value: 12, label: '12 meses' }]} />
-      </header>
+      </Box>
 
-      <section className={s.section} aria-label="Total por fatura">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
-          <h2>Total por fatura, dividido por pessoa</h2>
-          <div className={s.legend}>
-            {active.map((p) => <span key={p.name}><span className={s.sw} style={{ background: p.color }} />{p.name === 'Eu' ? 'Você' : p.name}</span>)}
-          </div>
-        </div>
-        <div className={s.chart} style={{ gridTemplateColumns: cols }}>
-          {data.months.map((m, i) => (
-            <button
-              key={m.fatura}
-              type="button"
-              className={s.col}
-              aria-pressed={i === (sel ?? data.months.length - 1)}
-              aria-label={`${capitalize(faturaMonth(m.fatura))}: ${brl(m.totalCents)}`}
-              onClick={() => setSel(i)}
-            >
-              <span className={s.colTotal}>{brl(m.totalCents)}</span>
-              <span className={s.stack} style={{ height: `${Math.round((m.totalCents / max) * 86)}%` }}>
-                {m.byPerson.filter((b) => b.cents > 0).map((b) => (
-                  <span key={b.person} style={{ flex: `${b.cents} 0 0`, background: colors[b.person] }} />
-                ))}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className={s.axis} style={{ gridTemplateColumns: cols }}>
+      <Section label="Total por fatura">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1.25 }}>
+          <Typography variant="h2" sx={{ fontSize: 18 }}>Total por fatura, dividido por pessoa</Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 14, color: 'brand.ink2' }}>
+            {active.map((p) => (
+              <Box component="span" key={p.name} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                <Box component="span" sx={{ width: 12, height: 12, borderRadius: '3px', bgcolor: p.color }} />
+                {p.name === 'Eu' ? 'Você' : p.name}
+              </Box>
+            ))}
+          </Box>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: cols, gap: gapX, alignItems: 'end', height: { xs: 200, md: 320 }, borderBottom: 2, borderColor: 'primary.main', px: 0.5 }}>
+          {data.months.map((m, i) => {
+            const on = i === (sel ?? data.months.length - 1);
+            return (
+              <ButtonBase
+                key={m.fatura}
+                aria-pressed={on}
+                aria-label={`${capitalize(faturaMonth(m.fatura))}: ${brl(m.totalCents)}`}
+                onClick={() => setSel(i)}
+                sx={{
+                  height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'end', alignItems: 'stretch', gap: 0.75,
+                  '&:hover .stack': { opacity: 1 }, '&.Mui-focusVisible': { outline: '3px solid #00a86b', outlineOffset: 2 },
+                }}
+              >
+                <Typography component="span" sx={{ display: { xs: 'none', md: 'block' }, fontSize: 13, textAlign: 'center', whiteSpace: 'nowrap', color: on ? 'text.primary' : 'brand.ink2', fontWeight: on ? 800 : 400 }}>
+                  {brl(m.totalCents)}
+                </Typography>
+                <Box
+                  component="span"
+                  className="stack"
+                  sx={{ display: 'flex', flexDirection: 'column-reverse', gap: '2px', borderRadius: '6px 6px 0 0', overflow: 'hidden', opacity: on ? 1 : 0.5, transition: 'opacity .15s' }}
+                  style={{ height: `${Math.round((m.totalCents / max) * 86)}%` }}
+                >
+                  {m.byPerson.filter((b) => b.cents > 0).map((b) => (
+                    <Box component="span" key={b.person} style={{ flex: `${b.cents} 0 0`, background: colors[b.person] }} />
+                  ))}
+                </Box>
+              </ButtonBase>
+            );
+          })}
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: cols, gap: gapX, px: 0.5, textAlign: 'center', fontSize: 14 }}>
           {data.months.map((m) => (
-            <span key={m.fatura}>
-              <b style={{ fontWeight: 600 }}>{faturaShort(m.fatura)}</b>
-              <small>{m.totalCents ? `${Math.round((m.savedCents / m.totalCents) * 100)}% guardado` : '—'}</small>
-            </span>
+            <Box component="span" key={m.fatura} sx={{ display: 'flex', flexDirection: 'column' }}>
+              <Box component="b" sx={{ fontWeight: 600 }}>{faturaShort(m.fatura)}</Box>
+              <Box component="small" sx={{ display: { xs: 'none', md: 'block' }, color: 'text.secondary', fontSize: 12, whiteSpace: 'nowrap' }}>
+                {m.totalCents ? `${Math.round((m.savedCents / m.totalCents) * 100)}% guardado` : '—'}
+              </Box>
+            </Box>
           ))}
-        </div>
-        <p className={s.detail} aria-live="polite">
+        </Box>
+        <Typography aria-live="polite" sx={{ fontSize: 15, color: 'brand.ink2' }}>
           {capitalize(faturaMonth(selected.fatura))}: {brl(selected.totalCents)}.{' '}
           {selected.byPerson.filter((b) => b.cents > 0).map((b) => `${b.person === 'Eu' ? 'Você' : b.person} ${brl(b.cents)}`).join(', ')}.
-        </p>
-      </section>
+        </Typography>
+      </Section>
 
-      <div className={s.two}>
-        <section className={s.section} aria-label="Categorias">
-          <h2>Para onde foi {lastMonth}</h2>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '32px 48px', '& > *': { flex: '1 1 340px' } }}>
+        <Section label="Categorias" title={`Para onde foi ${lastMonth}`}>
           {data.categories.map((c) => (
-            <div key={c.name} className={s.cat}>
+            <Box key={c.name} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr auto', md: '112px minmax(0, 1fr) 104px' }, gap: 1.5, alignItems: 'center', fontSize: 15 }}>
               <span>{c.name}</span>
-              <span className={s.track}><span className={s.fill} style={{ display: 'block', width: `${Math.round((c.cents / catMax) * 100)}%` }} /></span>
-              <span className={s.right}>{brl(c.cents)}</span>
-            </div>
+              <LinearProgress
+                aria-hidden="true"
+                variant="determinate"
+                value={Math.round((c.cents / catMax) * 100)}
+                sx={{ order: { xs: 3, md: 0 }, gridColumn: { xs: '1 / -1', md: 'auto' }, height: { xs: 10, md: 14 }, borderRadius: '7px', bgcolor: 'brand.surface', '& .MuiLinearProgress-bar': { bgcolor: 'secondary.main', borderRadius: '7px' } }}
+              />
+              <Box component="span" sx={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{brl(c.cents)}</Box>
+            </Box>
           ))}
-          <p className={s.muted}>Categorias sugeridas pelo nome do estabelecimento. Corrija qualquer uma na fatura.</p>
-        </section>
+          <Typography variant="caption" color="text.secondary">Categorias sugeridas pelo nome do estabelecimento. Corrija qualquer uma na fatura.</Typography>
+        </Section>
 
-        <section className={s.section} aria-label="Parcelas futuras">
-          <h2>Já comprometido com parcelas</h2>
+        <Section label="Parcelas futuras" title="Já comprometido com parcelas">
           {data.forecast.length === 0 ? (
-            <p className={s.muted}>Nenhuma parcela em aberto depois de {lastMonth}.</p>
+            <Typography variant="caption" color="text.secondary">Nenhuma parcela em aberto depois de {lastMonth}.</Typography>
           ) : (
             <>
-              <p style={{ fontSize: 15, color: 'var(--ink-2)' }}>
+              <Typography sx={{ fontSize: 15, color: 'brand.ink2' }}>
                 {capitalize(faturaMonth(data.forecast[0].fatura))} já começa com {brl(data.forecast[0].cents)} em parcelas, antes de qualquer compra nova.
-              </p>
-              <div className={s.fc} style={{ gridTemplateColumns: `repeat(${data.forecast.length}, minmax(0, 1fr))` }} role="img" aria-label={data.forecast.map((f) => `${faturaMonth(f.fatura)} ${brl(f.cents)}`).join(', ')}>
-                {data.forecast.map((f) => <span key={f.fatura} className={`${s.fcBar} hatch`} style={{ height: `${Math.round((f.cents / fcMax) * 100)}%` }} />)}
-              </div>
-              <div className={s.fcAxis} style={{ gridTemplateColumns: `repeat(${data.forecast.length}, minmax(0, 1fr))` }}>
-                {data.forecast.map((f) => <span key={f.fatura}><b>{faturaShort(f.fatura)}</b>{brl(f.cents).replace('R$', '').trim()}</span>)}
-              </div>
+              </Typography>
+              <Box
+                role="img"
+                aria-label={data.forecast.map((f) => `${faturaMonth(f.fatura)} ${brl(f.cents)}`).join(', ')}
+                sx={{ display: 'grid', gridTemplateColumns: `repeat(${data.forecast.length}, minmax(0, 1fr))`, gap: 1, alignItems: 'end', height: 150, borderBottom: 2, borderColor: 'primary.main' }}
+              >
+                {data.forecast.map((f) => (
+                  <Box key={f.fatura} component="span" className="hatch" sx={{ borderRadius: '6px 6px 0 0' }} style={{ height: `${Math.round((f.cents / fcMax) * 100)}%`, ['--c' as string]: '#10241B' }} />
+                ))}
+              </Box>
+              <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${data.forecast.length}, minmax(0, 1fr))`, gap: 1, fontSize: 12, textAlign: 'center' }}>
+                {data.forecast.map((f) => (
+                  <span key={f.fatura}>
+                    <Box component="b" sx={{ fontSize: 13, display: 'block' }}>{faturaShort(f.fatura)}</Box>
+                    {brl(f.cents).replace('R$', '').trim()}
+                  </span>
+                ))}
+              </Box>
             </>
           )}
-        </section>
-      </div>
+        </Section>
+      </Box>
 
-      <section className={s.section} aria-label="Onde mais se gastou">
-        <h2>Onde mais se gastou em {lastMonth}</h2>
-        <div>
+      <Section label="Onde mais se gastou" title={`Onde mais se gastou em ${lastMonth}`}>
+        <Box>
           {data.top.map((t) => (
-            <div key={t.name} className={s.top}>
-              <b>{t.name}</b>
-              <span className={s.muted}>{t.installments ? `${t.installments === 1 ? 'parcela' : `${t.installments} parcelas`}` : t.count > 1 ? `${t.count} compras` : '1 compra'}</span>
-              <span className={s.right} style={{ minWidth: 96 }}>{brl(t.cents)}</span>
-            </div>
+            <Box key={t.name} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto', gap: 2, alignItems: 'center', py: 1.25, borderTop: 1, borderColor: 'divider' }}>
+              <Typography noWrap sx={{ fontWeight: 600 }}>{t.name}</Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t.installments ? `${t.installments === 1 ? 'parcela' : `${t.installments} parcelas`}` : t.count > 1 ? `${t.count} compras` : '1 compra'}
+              </Typography>
+              <Box component="span" sx={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', minWidth: 96 }}>{brl(t.cents)}</Box>
+            </Box>
           ))}
-        </div>
-      </section>
-    </div>
+        </Box>
+      </Section>
+    </Box>
   );
 }

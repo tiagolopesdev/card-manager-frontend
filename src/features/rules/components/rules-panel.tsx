@@ -1,10 +1,12 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useState, type ReactNode } from 'react';
 import { Dot } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import type { Rule } from '../types';
-import s from './rules.module.css';
 
 export interface RuleTarget {
   person: string;
@@ -39,38 +41,44 @@ export function RulesPanel({
   const value = target ?? defaultTarget;
 
   return (
-    <section className={s.panel} aria-label="Regras automáticas">
-      <div>
-        <h2>Regras automáticas</h2>
-        <p className={s.hint}>Ao importar, uma compra cuja descrição contém o texto já entra como da pessoa escolhida.</p>
-      </div>
-      {rules.length === 0 && <p className={s.hint}>Nenhuma regra ainda.</p>}
+    <Box component="section" aria-label="Regras automáticas" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box>
+        <Typography variant="h2">Regras automáticas</Typography>
+        <Typography variant="body2" color="text.secondary">Ao importar, uma compra cuja descrição contém o texto já entra como da pessoa escolhida.</Typography>
+      </Box>
+      {rules.length === 0 && <Typography variant="body2" color="text.secondary">Nenhuma regra ainda.</Typography>}
       {rules.map((r) => (
-        <div key={r.id} className={s.rule}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            contém <b>{r.match}</b> → <Dot color={colors[r.person] ?? '#999'} /> {r.half ? `½ ${r.person}` : r.person}
-          </span>
-          <Button variant="ghost" size="small" onClick={() => onDelete(r.id)} aria-label={`Remover regra ${r.match}`}>Remover</Button>
-        </div>
+        <Box key={r.id} sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1, py: 1.25, borderTop: 1, borderColor: 'divider' }}>
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+            contém <Box component="b" sx={{ fontWeight: 600 }}>{r.match}</Box> → <Dot color={colors[r.person] ?? '#999'} /> {r.half ? `½ ${r.person}` : r.person}
+          </Box>
+          <Button size="small" onClick={() => onDelete(r.id)} aria-label={`Remover regra ${r.match}`}>Remover</Button>
+        </Box>
       ))}
-      <form
-        className={s.form}
+      <Box
+        component="form"
+        sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}
         onSubmit={async (e) => {
           e.preventDefault();
           if (match.trim().length < 2) return;
           await onCreate({ match: match.trim(), ...value }).then(() => setMatch('')).catch(() => {});
         }}
       >
-        <label className="sr-only" htmlFor="rule-match">Texto da descrição</label>
-        <input id="rule-match" className={s.input} value={match} maxLength={60} placeholder="Texto, por exemplo: f c racoes" onChange={(e) => setMatch(e.target.value)} />
-        <div className={s.picker}>{renderPicker(value, setTarget)}</div>
-        <Button type="submit" size="small">Criar regra</Button>
-      </form>
+        <TextField
+          value={match}
+          placeholder="Texto, por exemplo: f c racoes"
+          onChange={(e) => setMatch(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 60, 'aria-label': 'Texto da descrição' } }}
+          sx={{ flex: '1 1 200px', '& .MuiOutlinedInput-root': { minHeight: 44 }, '& input': { py: 1.1 } }}
+        />
+        <Box sx={{ flex: '1 1 180px' }}>{renderPicker(value, setTarget)}</Box>
+        <Button type="submit" variant="contained" size="small">Criar regra</Button>
+      </Box>
       {rules.length > 0 && (
-        <Button variant="outline" size="small" style={{ alignSelf: 'start' }} disabled={applying} onClick={onApplyAll}>
+        <Button variant="outlined" size="small" sx={{ alignSelf: 'start' }} disabled={applying} onClick={onApplyAll}>
           Aplicar regras às compras pendentes
         </Button>
       )}
-    </section>
+    </Box>
   );
 }

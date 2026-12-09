@@ -1,5 +1,7 @@
 'use client';
 
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { EmptyState } from '@/components/ui/empty-state';
 import { notify, notifyError } from '@/components/ui/notifications';
@@ -8,7 +10,6 @@ import { useAddPerson } from '@/features/people/api/add-person';
 import { useBalances } from '@/features/people/api/get-people';
 import { MeCard } from '@/features/people/components/me-card';
 import { PeopleList } from '@/features/people/components/people-list';
-import s from '@/features/people/components/people.module.css';
 import { PersonStatement } from '@/features/people/components/person-statement';
 import { useApplyRules, useCreateRule, useDeleteRule, useRules } from '@/features/rules/api/rules';
 import { RulesPanel } from '@/features/rules/components/rules-panel';
@@ -45,12 +46,14 @@ export function PeopleView() {
 
   return (
     <>
-      <div className={s.layout}>
-        <div className={s.listCol}>
-          <div>
-            <h1 className={s.title}>Pessoas</h1>
-            <p className={s.lead}>Quanto cada pessoa gastou no seu cartão em {faturaMonth(fatura)} e quanto ainda falta acertar.</p>
-          </div>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 2, md: 4 }, alignItems: 'start' }}>
+        <Box sx={{ flex: '1 1 320px', maxWidth: { xs: 'none', md: 420 }, display: 'flex', flexDirection: 'column', gap: 2, px: { xs: 2, md: 0 }, pt: { xs: 2, md: 0 } }}>
+          <Box>
+            <Typography variant="h1">Pessoas</Typography>
+            <Typography sx={{ mt: 1, fontSize: 15, color: 'brand.ink2' }}>
+              Quanto cada pessoa gastou no seu cartão em {faturaMonth(fatura)} e quanto ainda falta acertar.
+            </Typography>
+          </Box>
           <PeopleList
             balances={list}
             selected={selected}
@@ -60,8 +63,8 @@ export function PeopleView() {
               select(p.name);
             }}
           />
-        </div>
-        <div className={s.detail}>
+        </Box>
+        <Box sx={{ flex: '999 1 520px', minWidth: 0, px: { xs: 2, md: 0 } }}>
           {selected === ME ? (
             list.find((b) => b.name === ME) && <MeCard me={list.find((b) => b.name === ME)!} fatura={fatura} />
           ) : (
@@ -77,10 +80,10 @@ export function PeopleView() {
               }}
             />
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 28 }} className={s.detail}>
+      <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 3.5, mt: { xs: 3, md: 0 }, px: { xs: 2, md: 0 } }}>
         <RulesPanel
           rules={rules.data ?? []}
           colors={colors}
@@ -91,7 +94,7 @@ export function PeopleView() {
           onApplyAll={() => applyRules.mutate({})}
           applying={applyRules.isPending}
         />
-      </div>
+      </Box>
     </>
   );
 }

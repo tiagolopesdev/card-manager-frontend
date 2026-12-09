@@ -1,16 +1,24 @@
 'use client';
 
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import MoreHoriz from '@mui/icons-material/MoreHoriz';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
 import { brl } from '@/utils/format';
 import { CATEGORY_NAMES } from '../lib/categories';
 import { hasMyShare, isSettled, isSplit, myShareCents } from '../lib/shares';
 import { splitInstallment } from '../lib/title';
 import type { Transaction, TransactionPatch } from '../types';
-import s from './transaction-row.module.css';
 
 const SWIPE = 80; // px para confirmar o gesto
-
 const ME = 'Eu';
 
 function shareChip(person: string, cents: number, paidCents: number, saved: boolean) {
@@ -19,6 +27,17 @@ function shareChip(person: string, cents: number, paidCents: number, saved: bool
   const status = paidCents >= cents ? 'pago' : paidCents > 0 ? `pagou ${brl(paidCents)}` : 'a receber';
   return { text: `${who} ${brl(cents)}, ${status}`, done: paidCents >= cents };
 }
+
+/** Área da linha: computador numa linha só; celular em duas. */
+const rowGrid = {
+  display: 'grid',
+  alignItems: 'center',
+  gridTemplateColumns: { xs: '40px minmax(0, 1fr) auto', md: '44px minmax(0, 1fr) auto auto 40px' },
+  gridTemplateAreas: { xs: '"stamp main value" ". who more"', md: '"stamp main who value more"' },
+  gap: { xs: '6px 12px', md: '4px 16px' },
+  px: { xs: 2, md: 0.5 },
+  py: 1.25,
+} as const;
 
 export function TransactionRow({
   t,
@@ -51,22 +70,27 @@ export function TransactionRow({
 
   if (t.kind === 'credit') {
     return (
-      <div className={s.wrap}>
-        <div className={`${s.row} ${s.credit}`}>
-          <span className={s.stamp} style={{ border: 0, background: 'none' }} aria-hidden="true">—</span>
-          <div className={s.main}><span className={s.title}>{base}</span><span className={s.meta}>Crédito ou pagamento, fora dos totais</span></div>
-          <span className={s.value}>{brl(t.amountCents)}</span>
-        </div>
-      </div>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ ...rowGrid, color: 'text.secondary', fontStyle: 'italic' }}>
+          <Box aria-hidden="true" sx={{ gridArea: 'stamp', textAlign: 'center' }}>—</Box>
+          <Box sx={{ gridArea: 'main', minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 600 }}>{base}</Typography>
+            <Typography variant="caption">Crédito ou pagamento, fora dos totais</Typography>
+          </Box>
+          <Typography sx={{ gridArea: 'value', fontWeight: 800, textAlign: 'right', minWidth: 96, whiteSpace: 'nowrap' }}>{brl(t.amountCents)}</Typography>
+        </Box>
+      </Box>
     );
   }
 
-  // deslizar para a esquerda (toque) marca/desmarca como guardado
   const mine = hasMyShare(t.shares);
   const settled = isSettled(t.amountCents, t.shares, t.saved);
   const split = isSplit(t.shares);
   const showShares = t.shares.some((x) => x.person !== ME && x.cents > 0);
+  const others = t.shares.filter((x) => x.person !== ME).map((x) => x.person).join(' e ');
+  const rowBg = settled ? 'brand.surface2' : '#fff';
 
+  // deslizar para a esquerda (toque) marca/desmarca a sua parte como guardada
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || !mine) return;
     drag.current = { x: e.clientX, y: e.clientY, dx: 0, active: false };
@@ -91,27 +115,41 @@ export function TransactionRow({
     setDx(0);
   };
 
-  const others = t.shares.filter((x) => x.person !== ME).map((x) => x.person).join(' e ');
+  const stampSx = {
+    gridArea: 'stamp', width: 40, height: 40, borderRadius: '50%', p: 0, border: 1.5,
+    display: 'grid', placeItems: 'center',
+  } as const;
+
   return (
-    <div className={s.wrap}>
+    <Box
+      sx={{ position: 'relative', borderBottom: 1, borderColor: 'divider' }}
+    >
       {/* o fundo verde do gesto cobre só a linha, nunca o painel de detalhes */}
-      <div className={s.swipe}>
-        <div className={`${s.reveal} ${t.saved ? s.undo : ''}`} aria-hidden="true" hidden={!mine}>
-          <svg width="18" height="18" viewBox="0 0 18 18"><path d="m4 9.5 3.2 3L14 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          {t.saved ? 'Desmarcar' : 'Guardar'}
-        </div>
-        <div
-          className={`${s.row} ${settled ? s.saved : ''} ${dx ? s.dragging : ''}`}
-          style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+      <Box sx={{ position: 'relative', overflowX: 'clip' }}>
+        {mine && (
+          <Box
+            aria-hidden="true"
+            sx={{
+              position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, pr: 2.75,
+              bgcolor: t.saved ? 'brand.line2' : 'secondary.main', color: t.saved ? 'text.primary' : 'secondary.contrastText', fontWeight: 600,
+            }}
+          >
+            <CheckRounded fontSize="small" />
+            {t.saved ? 'Desmarcar' : 'Guardar'}
+          </Box>
+        )}
+        <Box
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          sx={{
+            ...rowGrid, position: 'relative', bgcolor: rowBg, touchAction: 'pan-y',
+            transition: dx ? 'none' : 'transform .2s ease', transform: dx ? `translateX(${dx}px)` : undefined,
+          }}
         >
           {mine ? (
-            <button
-              type="button"
-              className={s.stamp}
+            <IconButton
               aria-pressed={t.saved}
               aria-label={
                 t.saved
@@ -119,63 +157,103 @@ export function TransactionRow({
                   : `Guardar ${split ? `sua parte de ${base} (${brl(myShareCents(t.shares))})` : base} na caixinha`
               }
               onClick={onToggleSaved}
+              sx={{
+                ...stampSx,
+                borderColor: t.saved ? 'secondary.main' : '#B8C7BF',
+                bgcolor: t.saved ? 'secondary.main' : '#fff',
+                color: t.saved ? '#fff' : '#C9D5CF',
+                '&:hover': { bgcolor: t.saved ? 'secondary.main' : '#fff', borderColor: t.saved ? 'secondary.main' : 'primary.main' },
+              }}
             >
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9.5 3.2 3L14 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </button>
+              <CheckRounded fontSize="small" />
+            </IconButton>
           ) : (
-            <span
-              className={`${s.stamp} ${s.theirs}`}
+            <Box
               role="img"
               aria-label={settled ? `${base}: ${others} já pagou` : `${base}: a receber de ${others}`}
-              style={{ ['--c' as string]: colors[t.shares[0]?.person] ?? '#9aa8a1' }}
-              data-done={settled}
+              sx={{
+                ...stampSx,
+                borderStyle: settled ? 'solid' : 'dashed',
+                borderColor: colors[t.shares[0]?.person] ?? '#9aa8a1',
+                bgcolor: settled ? (colors[t.shares[0]?.person] ?? '#9aa8a1') : 'transparent',
+                color: settled ? '#fff' : 'transparent',
+              }}
             >
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m4 9.5 3.2 3L14 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </span>
+              <CheckRounded fontSize="small" />
+            </Box>
           )}
-          <div className={s.main}>
-            <span className={s.title}>{base}</span>
-            <span className={s.meta}>
+
+          <Box sx={{ gridArea: 'main', display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 600, color: settled ? 'text.secondary' : 'text.primary' }}>{base}</Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px', fontSize: 13, color: 'text.secondary' }}>
               {current && <span>Parcela {current} de {total},</span>}
-              <label>
-                <span className="sr-only">Categoria</span>
-                <select className={s.cat} value={t.category} onChange={(e) => onPatch({ category: e.target.value })}>
-                  {CATEGORY_NAMES.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </label>
+              <Select
+                variant="standard"
+                disableUnderline
+                value={t.category}
+                onChange={(e) => onPatch({ category: e.target.value })}
+                inputProps={{ 'aria-label': 'Categoria' }}
+                IconComponent={() => null}
+                sx={{
+                  fontSize: 13, color: 'text.secondary',
+                  '& .MuiSelect-select': { p: '0 2px !important', minHeight: 'auto', textDecoration: 'underline dotted', textUnderlineOffset: 3 },
+                  '&:hover': { color: 'text.primary' },
+                }}
+              >
+                {CATEGORY_NAMES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              </Select>
               {t.note && !open && <span>, {t.note}</span>}
-            </span>
+            </Box>
             {showShares && (
-              <span className={s.shares}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 0.5 }}>
                 {t.shares.filter((x) => x.cents > 0).map((x) => {
                   const c = shareChip(x.person, x.cents, x.paidCents, t.saved);
+                  const color = colors[x.person] ?? '#9aa8a1';
                   return (
-                    <span key={x.person} className={s.share} data-done={c.done} style={{ ['--c' as string]: colors[x.person] ?? '#9aa8a1' }}>
-                      {c.text}
-                    </span>
+                    <Chip
+                      key={x.person}
+                      size="small"
+                      label={c.text}
+                      icon={<Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, ml: '8px !important' }} />}
+                      sx={{
+                        height: 24, fontSize: 13,
+                        bgcolor: c.done ? 'success.light' : `color-mix(in srgb, ${color} 9%, #fff)`,
+                        color: c.done ? 'success.dark' : 'text.primary',
+                      }}
+                    />
                   );
                 })}
-              </span>
+              </Box>
             )}
-          </div>
-          <div className={s.who}>{personSlot}</div>
-          <span className={s.value}>
-            {brl(t.amountCents)}
-            {split && mine && <small>sua parte {brl(myShareCents(t.shares))}</small>}
-          </span>
-          <button type="button" className={s.more} aria-expanded={open} aria-label={`Mais opções de ${base}`} onClick={() => setOpen((v) => !v)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="4" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14" cy="9" r="1.6" fill="currentColor" /></svg>
-          </button>
-        </div>
-      </div>
-      {open && (
-        <div className={`${s.details} ${settled ? s.saved : ''}`}>
-          <label className="sr-only" htmlFor={`note-${t.id}`}>Nota</label>
-          <input
-            id={`note-${t.id}`}
-            className={s.note}
+          </Box>
+
+          <Box sx={{ gridArea: 'who', justifySelf: 'start' }}>{personSlot}</Box>
+
+          <Box sx={{ gridArea: 'value', textAlign: 'right', minWidth: 96 }}>
+            <Typography component="span" sx={{ display: 'block', fontWeight: 800, fontSize: 17, whiteSpace: 'nowrap' }}>{brl(t.amountCents)}</Typography>
+            {split && mine && (
+              <Typography component="small" variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 12 }}>
+                sua parte {brl(myShareCents(t.shares))}
+              </Typography>
+            )}
+          </Box>
+
+          <IconButton
+            aria-expanded={open}
+            aria-label={`Mais opções de ${base}`}
+            onClick={() => setOpen((v) => !v)}
+            sx={{ gridArea: 'more', justifySelf: 'end', width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, color: 'text.secondary', bgcolor: open ? 'brand.surface' : 'transparent' }}
+          >
+            <MoreHoriz />
+          </IconButton>
+        </Box>
+      </Box>
+
+      <Collapse in={open} unmountOnExit>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, bgcolor: rowBg, pr: { xs: 2, md: 0.5 }, pb: 1.75, pl: { xs: 8.5, md: 8 } }}>
+          <TextField
+            size="small"
             value={note}
-            maxLength={200}
             placeholder="Nota, por exemplo: vai pagar dia 10"
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => {
@@ -183,12 +261,14 @@ export function TransactionRow({
               setDraft(null);
             }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            slotProps={{ htmlInput: { maxLength: 200, 'aria-label': 'Nota' } }}
+            sx={{ flex: '1 1 240px', '& .MuiOutlinedInput-root': { minHeight: 40 } }}
           />
-          <Button variant="danger" size="small" onClick={() => (armed ? onDelete() : setArmed(true))}>
+          <Button color="error" size="small" onClick={() => (armed ? onDelete() : setArmed(true))}>
             {armed ? 'Confirmar exclusão' : 'Excluir compra'}
           </Button>
-        </div>
-      )}
-    </div>
+        </Box>
+      </Collapse>
+    </Box>
   );
 }
